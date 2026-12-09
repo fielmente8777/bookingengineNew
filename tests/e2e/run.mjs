@@ -467,6 +467,11 @@ try {
     await page.shotView("04-checkout-dropdown-desktop");
     await page.eval(`document.querySelector("[role=listbox]").parentElement.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
     await page.waitFor(`!document.querySelector("[role=listbox]") && [...document.querySelectorAll("button[aria-haspopup=listbox]")].some((b) => b.innerText.trim() === "Singapore")`, "Singapore chosen");
+    // the phone code: flags, the visitor's country first in view, searchable by code
+    await page.click(/^Country code$/);
+    await page.waitFor(`!!document.querySelector("[role=listbox]")`, "phone code list open");
+    await page.shotView("04-checkout-phone-code-desktop");
+    await page.eval(`document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))`);
     await page.shot("04-checkout-desktop");
 
     // dates and guests change right here: same page, same room, new price

@@ -15,6 +15,7 @@ import { useRegisterMutation, useSendOtpMutation, useVerifyOtpMutation, type Otp
 import { apiErrorMessage } from "@/services/api/errors";
 import { useT } from "@/i18n/I18nProvider";
 import { isValidEmail, isValidPhone } from "@/lib/validation";
+import { PhoneField } from "@/components/ui/PhoneField";
 import { cn } from "@/lib/cn";
 import { Brand } from "@/components/layout/Shell";
 import { LanguageMenu } from "@/components/layout/LanguageMenu";
@@ -92,8 +93,10 @@ function useAfterLogin() {
   return () => router.push(href(next));
 }
 
+/** Flag + code (the visitor's country to start with) and the number. */
 function PhoneInput({ value, onChange, error, label }: { value: string; onChange: (v: string) => void; error?: string | null; label: string }) {
-  return <TextField label={label} required type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={value} onChange={(e) => onChange(e.target.value)} error={error} />;
+  const t = useT();
+  return <PhoneField label={label} numberLabel={label} codeLabel={t("Country code")} required value={value} onChange={onChange} error={error} />;
 }
 
 function LoginForm() {

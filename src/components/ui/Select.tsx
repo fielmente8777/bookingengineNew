@@ -10,13 +10,21 @@
  * off inside scrolling windows, and it stays in the DOM tree of the field, so a pop-up around
  * it (the guest picker) doesn't treat a click in the list as a click outside.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
 
 export interface SelectOption {
   value: string;
   label: string;
+  /** a small picture before the label (a flag) */
+  icon?: ReactNode;
+  /** muted text at the right of the row (a dialling code) */
+  hint?: string;
+  /** what the closed field shows, when shorter than the label (flag + "+91") */
+  short?: ReactNode;
+  /** extra words the search matches ("+91", "IN") */
+  keywords?: string;
 }
 
 /** Callers read `e.target.value`, the same as with a native select. */
@@ -71,7 +79,7 @@ export function Select({
   const searchable = options.length > SEARCH_FROM;
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+    return q ? options.filter((o) => `${o.label} ${o.hint ?? ""} ${o.keywords ?? ""}`.toLowerCase().includes(q)) : options;
   }, [options, query]);
 
   const close = useCallback((focusButton = true) => {
@@ -195,7 +203,14 @@ export function Select({
           className,
         )}
       >
-        <span className={cn("min-w-0 flex-1 truncate", selected ? "text-title" : "text-hint")}>{selected?.label ?? placeholder ?? ""}</span>
+        {selected?.short ? (
+          <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-title">{selected.short}</span>
+        ) : (
+          <span className={cn("flex min-w-0 flex-1 items-center gap-2 truncate", selected ? "text-title" : "text-hint")}>
+            {selected?.icon}
+            <span className="truncate">{selected?.label ?? placeholder ?? ""}</span>
+          </span>
+        )}
         <Icon name="chevron-down" size={16} className={cn("shrink-0 text-hint transition-transform", open && "rotate-180")} />
       </button>
 
@@ -219,7 +234,7 @@ export function Select({
                   placeholder={searchPlaceholder}
                   aria-controls={listId}
                   aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
-                  className="min-h-9 w-full bg-transparent text-[14px] text-title outline-none placeholder:text-hint"
+                  className="min-h-9 w-full bg-transparent text-[14px] text-title outline-none placeholder:text-hint focus-visible:outline-none"
                 />
               </div>
             </div>
@@ -255,8 +270,14 @@ export function Select({
                     isSelected ? "font-medium text-link" : "text-title",
                   )}
                 >
-                  <span className="truncate">{o.label}</span>
-                  {isSelected ? <Icon name="check" size={15} className="shrink-0" /> : null}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    {o.icon}
+                    <span className="truncate">{o.label}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {o.hint ? <span className="text-[13px] font-normal text-muted tabular-nums">{o.hint}</span> : null}
+                    {isSelected ? <Icon name="check" size={15} /> : null}
+                  </span>
                 </li>
               );
             })}

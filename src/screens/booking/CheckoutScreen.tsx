@@ -24,13 +24,13 @@ import { useFmt } from "@/i18n/format";
 import { isValidEmail, isValidGstin, isValidPhone } from "@/lib/validation";
 import { formatINR } from "@/lib/money";
 import { formatDeadline, tzLabel } from "@/lib/dates";
-import { cn } from "@/lib/cn";
 import { CheckoutFrame, useBookingFlow } from "@/components/booking/Flow";
 import { CheckoutSummary } from "@/components/booking/SummaryCards";
 import { BackLink, PageTitle } from "@/components/layout/Shell";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard, SelectField, TextArea, TextField } from "@/components/ui/Form";
-import { Select } from "@/components/ui/Select";
+import { PhoneField, countryOptions } from "@/components/ui/PhoneField";
+import { countryByIso, countryByName, visitorCountry } from "@/lib/countries";
 import { Card, Notice, Skeleton } from "@/components/ui/Surface";
 
 export function CheckoutScreen() {
@@ -41,23 +41,10 @@ export function CheckoutScreen() {
   );
 }
 
-const DIAL_CODES = ["+91", "+1", "+44", "+971", "+966", "+974", "+65", "+60", "+61", "+64", "+49", "+33", "+34", "+39", "+31", "+41", "+46", "+7", "+81", "+82", "+86", "+852", "+66", "+62", "+63", "+94", "+977", "+880", "+27", "+55"];
-const COUNTRIES = [
-  "India", "United States", "United Kingdom", "United Arab Emirates", "Saudi Arabia", "Qatar", "Singapore", "Malaysia", "Australia", "New Zealand", "Canada",
-  "Germany", "France", "Spain", "Italy", "Netherlands", "Switzerland", "Sweden", "Russia", "Japan", "South Korea", "China", "Hong Kong", "Thailand",
-  "Indonesia", "Philippines", "Sri Lanka", "Nepal", "Bangladesh", "South Africa", "Brazil", "Other",
-];
-
 type Field = "firstName" | "lastName" | "phone" | "email" | "gstNumber" | "terms";
 
 function newKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function splitPhone(phone: string): { dial: string; number: string } {
-  const p = phone.trim();
-  const dial = [...DIAL_CODES].sort((a, b) => b.length - a.length).find((d) => p.startsWith(d));
-  return dial ? { dial, number: p.slice(dial.length).trim() } : { dial: "+91", number: p };
 }
 
 function Checkout() {
@@ -77,7 +64,8 @@ function Checkout() {
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
-  const [phone, setPhone] = useState(() => splitPhone(guest.phone));
+  // where the guest lives: what they chose, else where their device says they are
+  const [home] = useState(() => visitorCountry());
   const [forSomeoneElse, setForSomeoneElse] = useState(guest.otherGuests.length > 0);
   const [gstOpen, setGstOpen] = useState(!!guest.gstNumber);
   const keys = useRef(new Map<string, string>());
@@ -96,11 +84,6 @@ function Checkout() {
     const firstName = patch.firstName ?? first;
     const lastName = patch.lastName ?? last;
     dispatch(guestUpdated({ firstName, lastName, fullName: `${firstName} ${lastName}`.trim() }));
-  };
-  const setPhoneParts = (next: { dial?: string; number?: string }) => {
-    const p = { ...phone, ...next };
-    setPhone(p);
-    dispatch(guestUpdated({ phone: p.number ? `${p.dial} ${p.number}` : "" }));
   };
 
   function check(): Partial<Record<Field, string>> {
@@ -130,7 +113,7 @@ function Checkout() {
     const keyId = `${quote.quoteToken}|${plan.option}`;
     if (!keys.current.has(keyId)) keys.current.set(keyId, newKey());
     try {
-      const res = await createBooking({ hid: ids.hid, quoteToken: quote.quoteToken, paymentOption: plan.option, guest, idempotencyKey: keys.current.get(keyId)! }).unwrap();
+      const res = await createBooking({ hid: ids.hid, quoteToken: quote.quoteToken, paymentOption: plan.option, guest: { ...guest, country: guest.country ?? home.name }, idempotencyKey: keys.current.get(keyId)! }).unwrap();
       dispatch(bookingCreated({ ref: res.bookingRef, token: res.accessToken }));
       if (!res.payment) {
         dispatch(bookingConfirmed());
@@ -199,39 +182,21 @@ function Checkout() {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label={t("First name")} required autoComplete="given-name" value={first} onChange={(e) => setName({ firstName: e.target.value })} error={errors.firstName} />
             <TextField label={t("Last name")} required autoComplete="family-name" value={last} onChange={(e) => setName({ lastName: e.target.value })} error={errors.lastName} />
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-body">
-                {t("Mobile (WhatsApp)")} <span aria-hidden>*</span>
-              </span>
-              <div className="flex gap-2">
-                <Select
-                  ariaLabel={t("Country code")}
-                  value={phone.dial}
-                  onChange={(e) => setPhoneParts({ dial: e.target.value })}
-                  options={DIAL_CODES.map((d) => ({ value: d, label: d }))}
-                  width="w-[96px] shrink-0"
-                  menuMinWidth={120}
-                />
-                <input
-                  aria-label={t("Mobile number")}
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  value={phone.number}
-                  onChange={(e) => setPhoneParts({ number: e.target.value })}
-                  aria-invalid={!!errors.phone || undefined}
-                  placeholder="98XXX XXXXX"
-                  className={cn("min-h-11 min-w-0 flex-1 rounded-lg border bg-field px-3.5 text-[14px] text-title outline-none focus:border-primary", errors.phone ? "border-danger-text" : "border-line")}
-                />
-              </div>
-              {errors.phone ? <p className="text-[13px] text-danger-text">{errors.phone}</p> : null}
-            </div>
+            <PhoneField
+              label={t("Mobile (WhatsApp)")}
+              required
+              codeLabel={t("Country code")}
+              numberLabel={t("Mobile number")}
+              value={guest.phone}
+              onChange={(phone) => dispatch(guestUpdated({ phone }))}
+              error={errors.phone}
+            />
             <TextField label={t("Email")} required type="email" autoComplete="email" value={guest.email} onChange={(e) => dispatch(guestUpdated({ email: e.target.value }))} error={errors.email} />
             <SelectField
               label={t("Country of residence")}
-              value={guest.country ?? "India"}
-              onChange={(e) => dispatch(guestUpdated({ country: e.target.value }))}
-              options={COUNTRIES.map((c) => ({ value: c, label: c }))}
+              value={(countryByName(guest.country) ?? home).iso}
+              onChange={(e) => dispatch(guestUpdated({ country: countryByIso(e.target.value)?.name ?? guest.country }))}
+              options={countryOptions(false)}
             />
             <SelectField
               label={t("Estimated arrival")}
