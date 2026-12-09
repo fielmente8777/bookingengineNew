@@ -121,3 +121,17 @@ test("calendar file: all-day stay, escaped text, CRLF lines", () => {
   assert.match(ics, /DTSTAMP:20261201T060000Z/);
   assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
 });
+
+test("countries: the visitor's country from the time zone, then the browser language", async () => {
+  const { detectCountry, splitPhone, countryByIso } = await import("../../src/lib/countries.ts");
+  assert.equal(detectCountry("Asia/Kolkata", ["en-US"]).iso, "in");
+  assert.equal(detectCountry("Asia/Dubai", ["en"]).iso, "ae");
+  assert.equal(detectCountry("America/Chicago", []).iso, "us");
+  assert.equal(detectCountry("Etc/UTC", ["en-GB"]).iso, "gb");
+  assert.equal(detectCountry(undefined, ["fr"]).iso, "in");
+  const ca = countryByIso("ca")!;
+  // +1 stays Canada when Canada was chosen; the longest code wins
+  assert.deepEqual(splitPhone("+1 416 555 0100", ca), { country: ca, number: "416 555 0100" });
+  assert.equal(splitPhone("+971 50 123 4567", ca).country.iso, "ae");
+  assert.deepEqual(splitPhone("98765 43210", ca), { country: ca, number: "98765 43210" });
+});
