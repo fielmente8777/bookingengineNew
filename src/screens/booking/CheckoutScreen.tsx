@@ -30,6 +30,7 @@ import { CheckoutSummary } from "@/components/booking/SummaryCards";
 import { BackLink, PageTitle } from "@/components/layout/Shell";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard, SelectField, TextArea, TextField } from "@/components/ui/Form";
+import { Select } from "@/components/ui/Select";
 import { Card, Notice, Skeleton } from "@/components/ui/Surface";
 
 export function CheckoutScreen() {
@@ -203,18 +204,14 @@ function Checkout() {
                 {t("Mobile (WhatsApp)")} <span aria-hidden>*</span>
               </span>
               <div className="flex gap-2">
-                <select
-                  aria-label={t("Country code")}
+                <Select
+                  ariaLabel={t("Country code")}
                   value={phone.dial}
                   onChange={(e) => setPhoneParts({ dial: e.target.value })}
-                  className="min-h-11 rounded-lg border border-line bg-field px-2 text-[14px] text-title"
-                >
-                  {DIAL_CODES.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  options={DIAL_CODES.map((d) => ({ value: d, label: d }))}
+                  width="w-[96px] shrink-0"
+                  menuMinWidth={120}
+                />
                 <input
                   aria-label={t("Mobile number")}
                   type="tel"

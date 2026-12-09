@@ -4,9 +4,10 @@
  */
 "use client";
 
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
+import { Select, type SelectChange, type SelectOption } from "./Select";
 
 const fieldBase =
   "w-full min-h-11 rounded-lg border bg-field px-3.5 text-[14px] text-title placeholder:text-hint outline-none transition-colors focus:border-primary disabled:bg-chip disabled:text-hint";
@@ -97,41 +98,26 @@ export function TextArea({ label, hint, error, optional, required, className, ..
   );
 }
 
-type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> & {
+type SelectFieldProps = {
   label: ReactNode;
   hint?: ReactNode;
   error?: string | null;
   optional?: boolean;
-  options: { value: string; label: string }[];
+  required?: boolean;
+  options: SelectOption[];
   placeholder?: string;
+  className?: string;
+  value: string;
+  onChange?: (e: SelectChange) => void;
+  disabled?: boolean;
 };
 
-export function SelectField({ label, hint, error, optional, required, options, placeholder, className, ...select }: SelectFieldProps) {
+/** A labelled dropdown (our own list, see Select.tsx). */
+export function SelectField({ label, hint, error, optional, required, options, placeholder, className, value, onChange, disabled }: SelectFieldProps) {
   return (
     <FieldShell label={label} hint={hint} error={error} required={required} optional={optional} className={className}>
       {({ id, describedBy, invalid }) => (
-        <div className="relative">
-          <select
-            id={id}
-            required={required}
-            aria-invalid={invalid || undefined}
-            aria-describedby={describedBy}
-            className={cn(fieldBase, "appearance-none pr-10", invalid ? "border-danger-text" : "border-line")}
-            {...select}
-          >
-            {placeholder ? (
-              <option value="" disabled>
-                {placeholder}
-              </option>
-            ) : null}
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <Icon name="chevron-down" className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-hint" />
-        </div>
+        <Select id={id} value={value} options={options} onChange={onChange} placeholder={placeholder} disabled={disabled} invalid={invalid} describedBy={describedBy} />
       )}
     </FieldShell>
   );
