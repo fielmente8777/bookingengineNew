@@ -458,6 +458,15 @@ try {
     await page.fill(/^Mobile number$/, PHONE);
     await page.fill(/^Email/, "aditi@example.com");
     await page.check(/property rules/);
+
+    // our own dropdown: search a long list, pick with the keyboard
+    await page.eval(`(() => { const l = [...document.querySelectorAll("label")].find((l) => /Country of residence/.test(l.innerText)); document.getElementById(l.htmlFor).click(); })()`);
+    await page.waitFor(`!!document.querySelector("[role=listbox]")`, "country list open");
+    await page.eval(`(() => { const i = document.querySelector("[role=listbox]").parentElement.querySelector("input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "sing"); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await page.waitFor(`document.querySelectorAll("[role=option]").length === 1`, "search narrows the list");
+    await page.shotView("04-checkout-dropdown-desktop");
+    await page.eval(`document.querySelector("[role=listbox]").parentElement.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+    await page.waitFor(`!document.querySelector("[role=listbox]") && [...document.querySelectorAll("button[aria-haspopup=listbox]")].some((b) => b.innerText.trim() === "Singapore")`, "Singapore chosen");
     await page.shot("04-checkout-desktop");
 
     // dates and guests change right here: same page, same room, new price
