@@ -245,6 +245,13 @@ class Page {
     });
     writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, "base64"));
   }
+  /** Just what is on screen, with the open window scrolled into the middle (for pop-ups). */
+  async shotView(name) {
+    await this.eval(`document.querySelector("[role=dialog]")?.scrollIntoView({ block: "center" })`);
+    await sleep(500);
+    const r = await this.cdp.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, "base64"));
+  }
   assertNoErrors(step) {
     // Next prints a harmless warning for 404 prefetches of static .txt payloads; real errors fail.
     const real = this.errors.filter((e) => !/Failed to load resource|__next\..*\.txt/.test(e));
@@ -400,11 +407,13 @@ try {
     await page.waitText(/Choose your dates/);
     const full = await page.eval(`(() => { const d = document.querySelector('[role=dialog]'); const r = d.getBoundingClientRect(); return r.width >= window.innerWidth - 2 && r.height >= window.innerHeight - 2; })()`);
     if (full) throw new Error("The date picker covers the whole screen.");
-    await page.shot("09-dates-dropdown-desktop");
+    const fits = await page.eval(`(() => { const d = document.querySelector('[role=dialog]').getBoundingClientRect(); const card = document.querySelector('aside').getBoundingClientRect(); return d.left >= card.left - 1 && d.right <= card.right + 1; })()`);
+    if (!fits) throw new Error("The date dropdown spills out of the booking card.");
+    await page.shotView("09-dates-dropdown-desktop");
     await page.eval(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
     await page.click(/^Guests: /);
     await page.waitText(/Apply guests/);
-    await page.shot("10-guests-dropdown-desktop");
+    await page.shotView("10-guests-dropdown-desktop");
     page.assertNoErrors("dropdowns");
   });
 
@@ -450,6 +459,25 @@ try {
     await page.fill(/^Email/, "aditi@example.com");
     await page.check(/property rules/);
     await page.shot("04-checkout-desktop");
+
+    // dates and guests change right here: same page, same room, new price
+    await page.click(/^Check-out: /);
+    await page.waitText(/Choose your dates/);
+    await page.shotView("04-checkout-edit-dates-desktop");
+    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); b[b.length - 2].click(); })()`);
+    await sleep(150);
+    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); b[b.length - 1].click(); })()`);
+    await sleep(150);
+    await page.click(/^Apply dates/);
+    await page.waitFor(`!document.querySelector("[role=dialog]")`, "dates window closed");
+    if (!(await page.eval(`location.pathname.startsWith("/book/checkout")`))) throw new Error("Editing dates left the checkout page.");
+    await page.waitFor(`(() => { const t = document.querySelector("aside").innerText; return t.includes("1 night") && t.includes("Deluxe room") && t.includes("Total"); })()`, "same room re-priced for the new dates");
+    await page.click(/^Edit$/);
+    await page.waitText(/Apply guests/);
+    await page.shotView("04-checkout-edit-guests-desktop");
+    await page.click(/^Apply guests$/);
+    await page.waitText(/Your details & payment/);
+    page.assertNoErrors("checkout edit");
     await page.size(390, false);
     await page.shot("08-checkout-mobile");
     await page.size(1440, false);

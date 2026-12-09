@@ -7,7 +7,7 @@
  */
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { GuestDetails, PaymentOption, Selection } from "../../types/engine.ts";
-import { datesChosen, guestsChosen, searchReset } from "./search.ts";
+import { datesChosen, guestsChosen, newVisit, searchReset, stayEdited } from "./search.ts";
 
 /** How long a guest has from "Continue" on the rooms page to paying. */
 /** The rate is held this long once the guest leaves the property page (the design's "Rate held for 14:52"). */
@@ -54,6 +54,17 @@ export const initialCart: CartState = {
 function clearRooms(state: CartState) {
   state.selections = [];
   state.holdExpiresAt = null;
+}
+
+/**
+ * Checkout edits keep the chosen rooms when they still fit: new dates keep them as they are
+ * (the server re-prices and says if a room is gone); a new room count keeps a single rate
+ * with its quantity changed, and clears a mix of rates.
+ */
+function keepRoomsAfterEdit(state: CartState, roomCount: number | null) {
+  if (roomCount === null || roomsSelected(state.selections) === roomCount) return;
+  if (state.selections.length === 1) state.selections = [{ ...state.selections[0], qty: roomCount }];
+  else clearRooms(state);
 }
 
 export const cartSlice = createSlice({
@@ -111,7 +122,13 @@ export const cartSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(datesChosen, clearRooms).addCase(guestsChosen, clearRooms).addCase(searchReset, () => initialCart);
+    builder
+      .addCase(datesChosen, clearRooms)
+      .addCase(guestsChosen, clearRooms)
+      .addCase(stayEdited, (state, action) => keepRoomsAfterEdit(state, action.payload.rooms ? Math.max(1, action.payload.rooms.length) : null))
+      .addCase(searchReset, () => initialCart)
+      // a fresh visit keeps only what the guest typed about themselves
+      .addCase(newVisit, (state) => ({ ...initialCart, guest: state.guest }));
   },
 });
 

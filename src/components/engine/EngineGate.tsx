@@ -10,7 +10,7 @@ import { Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { isOtherProperty, propertyOpened } from "@/store/slices/engine";
-import { datesChosen, searchReset, stayFromLink } from "@/store/slices/search";
+import { datesChosen, newVisit, searchReset, stayFromLink } from "@/store/slices/search";
 import { parseEngineParams } from "@/lib/engine-link";
 import { addDays, todayIn } from "@/lib/dates";
 import { useGetPropertyQuery } from "@/services/api/engineApi";
@@ -21,6 +21,20 @@ import { PlainShell } from "../layout/Shell";
 import { StateScreen } from "./StateScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { Skeleton, Spinner } from "../ui/Surface";
+
+/**
+ * True once per page load when the booking link itself was opened (typed, pasted, clicked
+ * on the hotel's site), not refreshed or reached with Back. Only then is the saved stay
+ * from an earlier visit in this tab dropped. Payment returns land on /book/..., not here.
+ */
+let visitChecked = false;
+function isFreshOpenOfLink(pathname: string): boolean {
+  if (visitChecked) return false;
+  visitChecked = true;
+  if (pathname !== "/" && pathname !== "") return false;
+  const nav = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === "navigate";
+}
 
 export function EngineGate({ children }: { children: ReactNode }) {
   return (
@@ -47,9 +61,10 @@ function GateInner({ children }: { children: ReactNode }) {
     applied.current = key;
     const ids = { ndid: link.ndid, hid: link.hid };
     if (isOtherProperty(store.getState().engine.ids, ids)) dispatch(searchReset());
+    else if (isFreshOpenOfLink(pathname)) dispatch(newVisit());
     dispatch(propertyOpened(ids));
     if (link.checkIn || link.adults || link.rooms || link.children) dispatch(stayFromLink(link));
-  }, [link, params, dispatch, store]);
+  }, [link, params, pathname, dispatch, store]);
 
   const property = useGetPropertyQuery(link ? { ndid: link.ndid, hid: link.hid } : { ndid: "", hid: "" }, { skip: !link });
   const checkIn = useAppSelector((s) => s.search.checkIn);

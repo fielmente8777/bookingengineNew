@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isValidFlight, isValidGstin, isValidPhone, validateGuest } from "../../src/lib/validation.ts";
-import { cartSlice, initialCart, isHoldExpired, quantitySet, bookingCreated, bookingConfirmed, guestUpdated, roomsSelected } from "../../src/store/slices/cart.ts";
-import { datesChosen, guestsChosen, initialSearch, searchSlice, stayFromLink, searchReset } from "../../src/store/slices/search.ts";
+import { cartSlice, initialCart, isHoldExpired, quantitySet, bookingCreated, bookingConfirmed, guestUpdated, roomsSelected, holdStarted } from "../../src/store/slices/cart.ts";
+import { datesChosen, guestsChosen, initialSearch, searchSlice, stayFromLink, searchReset, stayEdited, newVisit } from "../../src/store/slices/search.ts";
 import { isOtherProperty } from "../../src/store/slices/engine.ts";
 import { isSessionValid } from "../../src/store/slices/auth.ts";
 
@@ -35,6 +35,39 @@ test("cart: changing dates or guests drops chosen rooms but keeps guest details"
   const afterGuests = cartSlice.reducer(cart, guestsChosen([{ adults: 1, children: 0, childAges: [], infants: 0 }]));
   assert.equal(afterGuests.selections.length, 0);
   assert.deepEqual(cartSlice.reducer(cart, searchReset()), initialCart);
+});
+
+test("cart: editing the stay at checkout keeps the chosen room where it still fits", () => {
+  const room = { adults: 2, children: 0, childAges: [], infants: 0 };
+  let cart = cartSlice.reducer(initialCart, quantitySet({ roomTypeId: "deluxe", ratePlanId: "ro", qty: 1 }));
+  cart = cartSlice.reducer(cart, holdStarted("2026-12-09T10:00:00.000Z"));
+  // new dates: same room, re-priced by the server
+  const dates = cartSlice.reducer(cart, stayEdited({ checkIn: "2026-12-10", checkOut: "2026-12-12" }));
+  assert.deepEqual(dates.selections, cart.selections);
+  assert.equal(dates.holdExpiresAt, cart.holdExpiresAt);
+  // same number of rooms: kept
+  assert.deepEqual(cartSlice.reducer(cart, stayEdited({ rooms: [{ ...room, adults: 1 }] })).selections, cart.selections);
+  // one rate, two rooms now: its quantity follows
+  assert.deepEqual(cartSlice.reducer(cart, stayEdited({ rooms: [room, room] })).selections, [{ roomTypeId: "deluxe", ratePlanId: "ro", qty: 2 }]);
+  // a mix of rates can't be guessed: choose again
+  const mixed = cartSlice.reducer(cart, quantitySet({ roomTypeId: "suite", ratePlanId: "ro", qty: 1 }));
+  assert.equal(cartSlice.reducer(mixed, stayEdited({ rooms: [room] })).selections.length, 0);
+  // and the search itself changes
+  const s = searchSlice.reducer(initialSearch, stayEdited({ checkIn: "2026-12-10", checkOut: "2026-12-12", rooms: [room, room] }));
+  assert.equal(s.checkOut, "2026-12-12");
+  assert.equal(s.rooms.length, 2);
+});
+
+test("a fresh open of the booking link drops last visit's stay and rooms, keeps the guest's details", () => {
+  let cart = cartSlice.reducer(initialCart, quantitySet({ roomTypeId: "deluxe", ratePlanId: "ro", qty: 1 }));
+  cart = cartSlice.reducer(cart, guestUpdated({ fullName: "Aditi" }));
+  cart = cartSlice.reducer(cart, holdStarted("2026-12-09T10:00:00.000Z"));
+  const fresh = cartSlice.reducer(cart, newVisit());
+  assert.equal(fresh.selections.length, 0);
+  assert.equal(fresh.holdExpiresAt, null);
+  assert.equal(fresh.guest.fullName, "Aditi");
+  const s = searchSlice.reducer({ checkIn: "2026-12-10", checkOut: "2026-12-24", rooms: [] }, newVisit());
+  assert.deepEqual(s, initialSearch);
 });
 
 test("cart: quantity 0 removes; a failed payment keeps the cart; confirmation empties it", () => {

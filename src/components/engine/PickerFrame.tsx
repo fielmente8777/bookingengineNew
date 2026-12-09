@@ -12,18 +12,18 @@ export function PickerFrame({
   children,
 }: {
   mode: "popover" | "dialog";
-  /** "end": the dropdown lines up with the right edge (the search card in a right-hand column) */
+  /** "end": the dropdown is as wide as the search card it opens from (a right-hand column) */
   align?: "start" | "end";
   onClose: () => void;
   title: string;
   children: ReactNode;
 }) {
   return mode === "popover" ? (
-    <Popover onClose={onClose} title={title} className={align === "end" ? "sm:left-auto sm:right-0" : undefined}>
+    <Popover onClose={onClose} title={title} fill={align === "end"}>
       {children}
     </Popover>
   ) : (
-    <Overlay open onClose={onClose} title={title}>
+    <Overlay open onClose={onClose} title={title} width="compact">
       {children}
     </Overlay>
   );
