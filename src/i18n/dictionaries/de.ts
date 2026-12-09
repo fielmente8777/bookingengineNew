@@ -20,6 +20,7 @@ export const de: Record<string, string> = {
   "Prices and availability are checked live. If they changed, you see the new total before paying.": "Preise und Verfügbarkeit werden live geprüft. Bei Änderungen siehst du den neuen Betrag vor der Zahlung.",
   "Continue checkout": "Weiter zur Zahlung",
   "Change room": "Zimmer ändern",
+  "Choose another room": "Anderes Zimmer wählen",
   "Pay just {p}% now": "Jetzt nur {p} % zahlen",
   "Pay at the hotel available": "Zahlung im Hotel möglich",
   "No booking fee": "Keine Buchungsgebühr",

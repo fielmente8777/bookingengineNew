@@ -25,6 +25,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import { Skeleton } from "../ui/Surface";
 import { DatePickerOverlay } from "../engine/DatePickerOverlay";
 import { GuestPickerOverlay } from "../engine/GuestPickerOverlay";
+import { LocationOverlay } from "../engine/LocationOverlay";
 import { Photo } from "../engine/Photo";
 import { useContinueFromStay } from "./Flow";
 
@@ -213,13 +214,37 @@ export function MobileTotalBar() {
   );
 }
 
-/** Add-ons and checkout: the stay, the price, the coupon and what is due now. */
+/** A check-in / check-out tile on the checkout card; clicking it opens the dates. */
+function DateTile({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${label}: ${value}`}
+      className="group flex flex-col items-start rounded-lg border border-transparent bg-inverse-raised px-3 py-2.5 text-left transition-colors hover:border-white/40"
+    >
+      <span className="flex w-full items-center justify-between gap-2 text-[13px] text-white/70">
+        {label}
+        <Icon name="calendar" size={13} className="text-white/50 group-hover:text-white/80" />
+      </span>
+      <span className="text-[14px]">{value}</span>
+    </button>
+  );
+}
+
+/**
+ * Add-ons and checkout: the stay, the price, the coupon and what is due now.
+ * Dates, guests and location change right here: the chosen room is kept where it still
+ * fits and re-priced, so the guest doesn't start over.
+ */
 export function CheckoutSummary({ plan, action, footer }: { plan?: PaymentPlan; action?: ReactNode; footer?: ReactNode }) {
   const t = useT();
   const f = useFmt();
   const { property, href } = useEngine();
   const stay = useStay();
-  const { data: quote } = useCartQuote();
+  const { data: quote, error, isFetching } = useCartQuote();
+  const { open, setOpen, close } = usePickers();
+  const [locations, setLocations] = useState(false);
   const wa = property.contact.whatsapp?.replace(/\D/g, "");
   return (
     <aside aria-label={t("Booking summary")} className="flex flex-col gap-4 rounded-[18px] bg-inverse p-6 text-on-inverse">
@@ -232,9 +257,9 @@ export function CheckoutSummary({ plan, action, footer }: { plan?: PaymentPlan; 
             {property.hasOtherLocations ? (
               <>
                 {" · "}
-                <Link href={href("/")} className="text-[#93b4ff] hover:opacity-75 transition-opacity">
+                <button type="button" onClick={() => setLocations(true)} className="text-[#93b4ff] transition-opacity hover:opacity-75">
                   {t("Change")}
-                </Link>
+                </button>
               </>
             ) : null}
           </p>
@@ -242,28 +267,28 @@ export function CheckoutSummary({ plan, action, footer }: { plan?: PaymentPlan; 
       </div>
       {stay.checkIn && stay.checkOut ? (
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-inverse-raised px-3 py-2.5">
-            <p className="text-[13px] text-white/70">{t("Check-in")}</p>
-            <p className="text-[14px]">
-              {f.weekday(stay.checkIn)} · {f.time(property.policies.checkInTime)}
-            </p>
-          </div>
-          <div className="rounded-lg bg-inverse-raised px-3 py-2.5">
-            <p className="text-[13px] text-white/70">{t("Check-out")}</p>
-            <p className="text-[14px]">
-              {f.weekday(stay.checkOut)} · {f.time(property.policies.checkOutTime)}
-            </p>
-          </div>
+          <DateTile label={t("Check-in")} value={`${f.weekday(stay.checkIn)} · ${f.time(property.policies.checkInTime)}`} onClick={() => setOpen("dates")} />
+          <DateTile label={t("Check-out")} value={`${f.weekday(stay.checkOut)} · ${f.time(property.policies.checkOutTime)}`} onClick={() => setOpen("dates")} />
         </div>
       ) : null}
       <p className="text-[14px] text-white/80">
         {f.guests(stay.rooms, stay.rooms.length > 1)} · {f.nights(stay.nights)} ·{" "}
-        <Link href={`${href("/")}#rooms`} className="text-[#93b4ff] hover:opacity-75 transition-opacity">
+        <button type="button" onClick={() => setOpen("guests")} className="text-[#93b4ff] transition-opacity hover:opacity-75">
           {t("Edit")}
-        </Link>
+        </button>
       </p>
+      {open === "dates" ? <DatePickerOverlay open keepRooms onClose={close} checkIn={stay.checkIn} checkOut={stay.checkOut} /> : null}
+      {open === "guests" ? <GuestPickerOverlay open keepRooms onClose={close} rooms={stay.rooms} /> : null}
+      {locations ? <LocationOverlay onClose={() => setLocations(false)} /> : null}
       <div className="border-t border-inverse-line pt-4">
-        {quote ? (
+        {error && !isFetching ? (
+          <div className="flex flex-col gap-2 text-[14px]">
+            <p className="text-[#fca5a5]">{apiErrorMessage(error)}</p>
+            <Link href={`${href("/")}#rooms`} className="self-start text-[#93b4ff] transition-opacity hover:opacity-75">
+              {t("Choose another room")}
+            </Link>
+          </div>
+        ) : quote ? (
           <div className="flex flex-col gap-3">
             <PriceLines quote={quote} dark />
             <div className="flex items-baseline justify-between pt-1">

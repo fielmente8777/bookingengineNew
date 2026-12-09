@@ -155,14 +155,19 @@ function useDialog(open: boolean, onClose: () => void, panel: React.RefObject<HT
   }, [open, lockScroll, panel]);
 }
 
-function DialogHeader({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
+function DialogHeader({ id, title, onClose, compact }: { id: string; title: string; onClose: () => void; compact?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
-      <h2 id={id} className="text-lg font-semibold tracking-[-0.01em] text-title">
+    <div className={cn("flex items-center justify-between gap-4 border-b border-line", compact ? "px-4 py-2.5" : "px-5 py-4")}>
+      <h2 id={id} className={cn("font-semibold tracking-[-0.01em] text-title", compact ? "text-base" : "text-lg")}>
         {title}
       </h2>
-      <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-md text-body hover:bg-chip hover:text-title">
-        <Icon name="x" size={18} />
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className={cn("grid place-items-center rounded-md text-body hover:bg-chip hover:text-title", compact ? "size-8" : "size-9")}
+      >
+        <Icon name="x" size={compact ? 16 : 18} />
       </button>
     </div>
   );
@@ -184,7 +189,8 @@ export function Overlay({
   onClose: () => void;
   title: string;
   children: ReactNode;
-  width?: "narrow" | "wide";
+  /** compact: the date and guest pickers */
+  width?: "compact" | "narrow" | "wide";
   footer?: ReactNode;
 }) {
   const titleId = useId();
@@ -202,11 +208,11 @@ export function Overlay({
         aria-labelledby={titleId}
         className={cn(
           "ez-sheet-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-page outline-none sm:max-h-[88dvh] sm:rounded-2xl",
-          width === "narrow" ? "sm:max-w-[560px]" : "sm:max-w-[1040px]",
+          width === "compact" ? "sm:max-w-[380px]" : width === "narrow" ? "sm:max-w-[560px]" : "sm:max-w-[1040px]",
         )}
       >
-        <DialogHeader id={titleId} title={title} onClose={onClose} />
-        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        <DialogHeader id={titleId} title={title} onClose={onClose} compact={width === "compact"} />
+        <div className={cn("flex-1 overflow-y-auto", width === "compact" ? "p-4" : "px-5 py-5")}>{children}</div>
         {footer ? <div className="border-t border-line bg-page px-5 py-4">{footer}</div> : null}
       </div>
     </div>
@@ -216,17 +222,18 @@ export function Overlay({
 /**
  * A small panel under the field that opened it (dates, guests): drops down on wide screens,
  * a bottom sheet on phones. Its parent must be `relative`. Click outside or Escape closes it.
+ * `fill`: as wide as the parent (the search card), instead of a fixed 340px from its left edge.
  */
 export function Popover({
   onClose,
   title,
   children,
-  className,
+  fill,
 }: {
   onClose: () => void;
   title: string;
   children: ReactNode;
-  className?: string;
+  fill?: boolean;
 }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -259,13 +266,13 @@ export function Popover({
         role="dialog"
         aria-labelledby={titleId}
         className={cn(
-          "ez-sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-2xl border border-line bg-card outline-none",
-          "sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:left-0 sm:mt-2 sm:max-h-none sm:w-[400px] sm:rounded-xl",
-          className,
+          "ez-sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-2xl border border-line bg-card shadow-[0_18px_48px_-12px_rgba(2,12,36,0.35)] outline-none",
+          "sm:absolute sm:bottom-auto sm:top-full sm:mt-2 sm:max-h-[min(34rem,calc(100dvh-7rem))] sm:rounded-xl",
+          fill ? "sm:inset-x-0" : "sm:inset-x-auto sm:left-0 sm:w-[340px]",
         )}
       >
-        <DialogHeader id={titleId} title={title} onClose={onClose} />
-        <div className="overflow-y-auto p-5">{children}</div>
+        <DialogHeader id={titleId} title={title} onClose={onClose} compact />
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
       </div>
     </>
   );

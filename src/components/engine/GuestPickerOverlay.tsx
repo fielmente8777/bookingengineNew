@@ -8,7 +8,7 @@ import { useState } from "react";
 import type { RoomGuests } from "@/types/engine";
 import { useEngine } from "@/hooks/useEngine";
 import { useAppDispatch } from "@/store/hooks";
-import { guestsChosen } from "@/store/slices/search";
+import { guestsChosen, stayEdited } from "@/store/slices/search";
 import { emptyRoom, guestProblems, guestSummary, withChildren } from "@/lib/occupancy";
 import { useT } from "@/i18n/I18nProvider";
 import { Notice } from "../ui/Surface";
@@ -18,10 +18,10 @@ import { SelectField, Stepper } from "../ui/Form";
 
 function Row({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <span className="text-base font-medium text-title">{title}</span>
-        <span className="text-[13px] text-muted">{hint}</span>
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col">
+        <span className="text-[14px] font-medium text-title">{title}</span>
+        <span className="text-xs text-muted">{hint}</span>
       </div>
       {children}
     </div>
@@ -33,7 +33,10 @@ export function GuestPickerOverlay({
   rooms: initial,
   mode = "dialog",
   align,
+  keepRooms,
 }: {
+  /** Checkout: keep the chosen rooms where they still fit, instead of going back to choose again. */
+  keepRooms?: boolean;
   open: boolean;
   onClose: () => void;
   rooms: RoomGuests[];
@@ -55,7 +58,7 @@ export function GuestPickerOverlay({
       setShowProblems(true);
       return;
     }
-    dispatch(guestsChosen(rooms));
+    dispatch(keepRooms ? stayEdited({ rooms }) : guestsChosen(rooms));
     onClose();
   }
 
@@ -63,12 +66,12 @@ export function GuestPickerOverlay({
 
   return (
     <PickerFrame mode={mode} align={align} onClose={onClose} title={t("Rooms & guests")}>
-      <p className="-mt-2 mb-6 text-[15px] text-body">{t("Add the guests in each room. Children's ages are used to find the right rates.")}</p>
-      <div className="flex flex-col gap-6">
+      <p className="mb-3 text-[13px] text-muted">{t("Add the guests in each room. Children's ages are used to find the right rates.")}</p>
+      <div className="flex flex-col gap-3">
         {rooms.map((room, i) => (
-          <section key={i} aria-labelledby={`room-${i}`} className="flex flex-col gap-4 rounded-xl border border-line p-4">
+          <section key={i} aria-labelledby={`room-${i}`} className="flex flex-col gap-3 rounded-lg border border-line px-3 py-3">
             <div className="flex items-center justify-between">
-              <h2 id={`room-${i}`} className="text-lg font-medium text-title">
+              <h2 id={`room-${i}`} className="text-[14px] font-semibold text-title">
                 {t("Room {n}", { n: i + 1 })}
               </h2>
               {rooms.length > 1 ? (
@@ -78,13 +81,13 @@ export function GuestPickerOverlay({
               ) : null}
             </div>
             <Row title={t("Adults")} hint={t("Age {n} and above", { n: limits.childAgeMax + 1 })}>
-              <Stepper label={t("Adults in room {n}", { n: i + 1 })} value={room.adults} min={1} max={limits.maxAdultsPerRoom} onChange={(v) => update(i, { ...room, adults: v })} />
+              <Stepper size="sm" label={t("Adults in room {n}", { n: i + 1 })} value={room.adults} min={1} max={limits.maxAdultsPerRoom} onChange={(v) => update(i, { ...room, adults: v })} />
             </Row>
             <Row title={t("Children")} hint={t("Age {a}–{b}", { a: limits.childAgeMin, b: limits.childAgeMax })}>
-              <Stepper label={t("Children in room {n}", { n: i + 1 })} value={room.children} min={0} max={limits.maxChildrenPerRoom} onChange={(v) => update(i, withChildren(room, v))} />
+              <Stepper size="sm" label={t("Children in room {n}", { n: i + 1 })} value={room.children} min={0} max={limits.maxChildrenPerRoom} onChange={(v) => update(i, withChildren(room, v))} />
             </Row>
             <Row title={t("Infants")} hint={t("Under {n} years", { n: limits.childAgeMin })}>
-              <Stepper label={t("Infants in room {n}", { n: i + 1 })} value={room.infants} min={0} max={limits.maxInfantsPerRoom} onChange={(v) => update(i, { ...room, infants: v })} />
+              <Stepper size="sm" label={t("Infants in room {n}", { n: i + 1 })} value={room.infants} min={0} max={limits.maxInfantsPerRoom} onChange={(v) => update(i, { ...room, infants: v })} />
             </Row>
             {room.childAges.map((age, c) => (
               <SelectField
@@ -105,18 +108,18 @@ export function GuestPickerOverlay({
         ))}
 
         {rooms.length < limits.maxRooms ? (
-          <Button variant="soft" block icon="plus" onClick={() => setRooms([...rooms, emptyRoom(2)])}>
+          <Button variant="soft" size="sm" block icon="plus" onClick={() => setRooms([...rooms, emptyRoom(2)])}>
             {t("Add another room")}
           </Button>
         ) : (
           <p className="text-[13px] text-muted">Up to {limits.maxRooms} rooms can be booked online. For more, send the hotel a group enquiry.</p>
         )}
 
-        <p className="text-[15px] font-medium text-title" aria-live="polite">
+        <p className="text-[13px] font-medium text-title" aria-live="polite">
           {guestSummary(rooms)}
         </p>
         {showProblems && problems.length ? <Notice tone="danger">{problems[0].message}</Notice> : null}
-        <Button size="lg" block onClick={apply}>
+        <Button block onClick={apply}>
           {t("Apply guests")}
         </Button>
       </div>

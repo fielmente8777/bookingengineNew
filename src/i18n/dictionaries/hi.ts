@@ -20,6 +20,7 @@ export const hi: Record<string, string> = {
   "Prices and availability are checked live. If they changed, you see the new total before paying.": "कीमत और उपलब्धता अभी जाँची जाती है। बदलाव होने पर भुगतान से पहले नया कुल दिखेगा।",
   "Continue checkout": "चेकआउट जारी रखें",
   "Change room": "कमरा बदलें",
+  "Choose another room": "दूसरा कमरा चुनें",
   "Pay just {p}% now": "अभी सिर्फ़ {p}% दें",
   "Pay at the hotel available": "होटल पर भुगतान उपलब्ध",
   "No booking fee": "कोई बुकिंग शुल्क नहीं",
