@@ -13,7 +13,6 @@ import { cn } from "@/lib/cn";
 import { formatINR } from "@/lib/money";
 import type { AgentAction, AgentCard } from "@/types/agent";
 import type { PaymentOption } from "@/types/engine";
-import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 
 export interface CardHandlers {
@@ -31,29 +30,73 @@ function paymentLabel(t: Translate, option: PaymentOption): string {
   return t("Pay at property");
 }
 
+/** A card in the chat: white on the chat's grey, like the bot's bubbles. */
 function Box({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-xl border border-line-soft bg-card p-3.5 text-sm", className)}>{children}</div>;
-}
-
-function Line({ label, value, strong }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className={strong ? "font-semibold text-title" : "text-body"}>{label}</span>
-      <span className={cn("tabular-nums", strong ? "font-semibold text-title" : "text-title")}>{value}</span>
+    <div className={cn("overflow-hidden rounded-2xl bg-white p-3.5 text-[13px] text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-black/[0.04]", className)}>
+      {children}
     </div>
   );
 }
 
-function ChipButton({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled: boolean }) {
+/** A button in the hotel's chatbot colours: filled (main step) or outlined. */
+function ThemedButton({
+  children,
+  onClick,
+  disabled,
+  loading,
+  outline,
+  icon,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  outline?: boolean;
+  icon?: ReactNode;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="min-h-9 rounded-full border border-line bg-card px-3.5 text-[13px] text-title hover:border-title disabled:cursor-not-allowed disabled:opacity-50"
+      aria-busy={loading || undefined}
+      className="flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+      style={
+        outline
+          ? { borderColor: "var(--eb-accent)", color: "var(--eb-accent)", background: "#ffffff" }
+          : { borderColor: "var(--eb-accent)", background: "var(--eb-accent)", color: "var(--eb-on-accent)" }
+      }
     >
+      {loading ? <Icon name="loader" size={15} className="animate-spin" /> : icon}
       {children}
     </button>
+  );
+}
+
+/** A quick reply: an outlined pill in the hotel's button colour (as in the hotel widget). */
+export function ChatPill({ children, onClick, disabled, icon }: { children: ReactNode; onClick: () => void; disabled?: boolean; icon?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex items-center gap-1.5 rounded-full border bg-white px-3.5 py-2 text-[13px] font-medium shadow-sm transition hover:brightness-95 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+      style={{ borderColor: "var(--eb-accent)", color: "var(--eb-accent)" }}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+
+function Line({ label, value, strong }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className={strong ? "font-semibold text-gray-900" : "text-gray-600"}>{label}</span>
+      <span className={cn("tabular-nums", strong ? "font-semibold text-gray-900" : "text-gray-800")}>{value}</span>
+    </div>
   );
 }
 
@@ -63,7 +106,7 @@ function RoomsCard({ card, h }: { card: Extract<AgentCard, { type: "rooms" }>; h
   const off = !h.live || h.busy;
   return (
     <div className="flex flex-col gap-2.5">
-      <p className="text-xs text-muted">
+      <p className="text-xs font-medium text-gray-500">
         {fmt.range(card.checkIn, card.checkOut)} · {fmt.nights(card.nights)}
         {card.roomsNeeded > 1 ? ` · ${fmt.rooms(card.roomsNeeded)}` : ""}
       </p>
@@ -75,40 +118,38 @@ function RoomsCard({ card, h }: { card: Extract<AgentCard, { type: "rooms" }>; h
               src={room.photo}
               alt={room.name}
               loading="lazy"
-              className="h-28 w-full rounded-t-xl object-cover"
+              className="h-32 w-full object-cover"
               // a photo removed from the hotel's storage: no empty box
               onError={(e) => (e.currentTarget.style.display = "none")}
             />
           ) : null}
           <div className="flex flex-col gap-2 px-3.5 pb-3.5">
             <div className={room.photo ? "" : "pt-3.5"}>
-              <p className="font-medium text-title">{room.name}</p>
-              <p className="text-xs text-muted">
+              <p className="text-[14px] font-semibold text-gray-900">{room.name}</p>
+              <p className="text-xs text-gray-500">
                 {[room.beds, t("Sleeps {n}", { n: room.maxOccupancy })].filter(Boolean).join(" · ")}
                 {room.unitsLeft > 0 && room.unitsLeft <= 3 ? ` · ${t("{n} left", { n: room.unitsLeft })}` : ""}
               </p>
               {!room.fits ? <p className="mt-1 text-xs text-danger-text">{t("Doesn't fit your group")}</p> : null}
             </div>
             {room.ratePlans.map((plan) => (
-              <div key={plan.ratePlanId} className="flex items-center justify-between gap-3 border-t border-line-soft pt-2">
+              <div key={plan.ratePlanId} className="flex items-center justify-between gap-3 border-t border-gray-100 pt-2">
                 <div className="min-w-0">
-                  <p className="text-[13px] text-title">{plan.name}</p>
-                  <p className="text-xs text-muted">
+                  <p className="text-[13px] text-gray-800">{plan.name}</p>
+                  <p className="text-xs text-gray-500">
                     {plan.mealLabel}
                     {plan.refundable ? ` · ${t("Free cancellation")}` : ` · ${t("Non-refundable")}`}
                   </p>
-                  <p className="font-semibold text-title tabular-nums">{formatINR(plan.stayPrice)}</p>
+                  <p className="font-semibold text-gray-900 tabular-nums">{formatINR(plan.stayPrice)}</p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="soft"
+                <ThemedButton
                   disabled={off || !room.fits}
                   onClick={() =>
                     h.send({ action: { type: "select_room", roomTypeId: room.roomTypeId, ratePlanId: plan.ratePlanId }, label: `${room.name} · ${plan.name}` })
                   }
                 >
                   {t("Choose")}
-                </Button>
+                </ThemedButton>
               </div>
             ))}
           </div>
@@ -124,15 +165,15 @@ function SummaryCard({ card, h }: { card: Extract<AgentCard, { type: "summary" }
   const off = !h.live || h.busy;
   return (
     <Box className="flex flex-col gap-2">
-      <p className="font-medium text-title">{card.hotelName}</p>
-      <p className="text-xs text-muted">
+      <p className="text-[14px] font-semibold text-gray-900">{card.hotelName}</p>
+      <p className="text-xs text-gray-500">
         {fmt.weekday(card.checkIn)} → {fmt.weekday(card.checkOut)} · {fmt.nights(card.nights)} · {card.guestsLabel}
       </p>
-      <p className="text-[13px] text-title">
+      <p className="text-[13px] text-gray-800">
         {card.roomsCount > 1 ? `${card.roomsCount} × ` : ""}
         {card.roomName} · {card.ratePlanName}
       </p>
-      <div className="flex flex-col gap-1 border-t border-line-soft pt-2">
+      <div className="flex flex-col gap-1 border-t border-gray-100 pt-2">
         {card.lines.map((l, i) => (
           <Line key={i} label={l.quantity && l.quantity > 1 ? `${l.label} × ${l.quantity}` : l.label} value={formatINR(l.amount)} />
         ))}
@@ -142,7 +183,7 @@ function SummaryCard({ card, h }: { card: Extract<AgentCard, { type: "summary" }
         {card.payNow > 0 && card.payNow !== card.total ? <Line label={t("Pay now")} value={formatINR(card.payNow)} /> : null}
         {card.dueAtHotel > 0 ? <Line label={t("Due at the hotel")} value={formatINR(card.dueAtHotel)} /> : null}
       </div>
-      <div className="flex flex-col gap-0.5 border-t border-line-soft pt-2 text-xs text-muted">
+      <div className="flex flex-col gap-0.5 border-t border-gray-100 pt-2 text-xs text-gray-500">
         <span>{card.guest.fullName}</span>
         <span>
           {card.guest.phone} · <span className="break-all">{card.guest.email}</span>
@@ -152,17 +193,16 @@ function SummaryCard({ card, h }: { card: Extract<AgentCard, { type: "summary" }
       </div>
       {h.live ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          <Button
-            size="sm"
+          <ThemedButton
             loading={h.busy}
             disabled={off}
             onClick={() => h.send({ action: { type: "confirm_booking", confirmationId: card.confirmationId }, label: t("Confirm booking") })}
           >
             {t("Confirm booking")}
-          </Button>
-          <Button size="sm" variant="outline" disabled={off} onClick={() => h.send({ action: { type: "reject_booking" }, label: t("Change something") })}>
+          </ThemedButton>
+          <ThemedButton outline disabled={off} onClick={() => h.send({ action: { type: "reject_booking" }, label: t("Change something") })}>
             {t("Change something")}
-          </Button>
+          </ThemedButton>
         </div>
       ) : null}
     </Box>
@@ -173,14 +213,14 @@ function PaymentCard({ card, h }: { card: Extract<AgentCard, { type: "payment" }
   const t = useT();
   return (
     <Box className="flex flex-col gap-2">
-      <p className="text-xs text-muted">
-        {t("Booking")} <b className="font-semibold text-title">{card.bookingRef}</b>
+      <p className="text-xs text-gray-500">
+        {t("Booking")} <b className="font-semibold text-gray-900">{card.bookingRef}</b>
       </p>
       <Line label={t("To pay now")} value={formatINR(card.order.amount)} strong />
       {h.live ? (
-        <Button size="sm" icon="lock" loading={h.paying} disabled={h.busy || h.paying} onClick={() => h.pay(card)}>
+        <ThemedButton icon={<Icon name="lock" size={15} />} loading={h.paying} disabled={h.busy || h.paying} onClick={() => h.pay(card)}>
           {t("Pay securely")}
-        </Button>
+        </ThemedButton>
       ) : null}
     </Box>
   );
@@ -192,10 +232,12 @@ function BookingCard({ card }: { card: Extract<AgentCard, { type: "booking" }> }
   return (
     <Box className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <b className="font-semibold text-title">{card.bookingRef}</b>
-        <span className="rounded-full bg-page-alt px-2.5 py-0.5 text-xs text-title capitalize">{card.status.replace(/_/g, " ")}</span>
+        <b className="font-semibold text-gray-900">{card.bookingRef}</b>
+        <span className="rounded-full px-2.5 py-0.5 text-xs font-medium capitalize" style={{ background: "var(--eb-primary-soft)", color: "var(--eb-primary)" }}>
+          {card.status.replace(/_/g, " ")}
+        </span>
       </div>
-      <p className="text-xs text-muted">{fmt.range(card.checkIn, card.checkOut)}</p>
+      <p className="text-xs text-gray-500">{fmt.range(card.checkIn, card.checkOut)}</p>
       <Line label={t("Total")} value={formatINR(card.total)} />
       <Line label={t("Paid")} value={formatINR(card.paid)} />
       {card.due > 0 ? <Line label={t("Due")} value={formatINR(card.due)} strong /> : null}
@@ -206,21 +248,22 @@ function BookingCard({ card }: { card: Extract<AgentCard, { type: "booking" }> }
 function HandoverCard({ card }: { card: Extract<AgentCard, { type: "handover" }> }) {
   const t = useT();
   const wa = card.contact.whatsapp?.replace(/\D/g, "");
-  const link = "flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-[13px] text-title hover:border-title";
+  const link = "flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium shadow-sm ring-1 ring-black/[0.06] transition hover:brightness-95";
+  const accent = { color: "var(--eb-accent)" };
   return (
     <div className="flex flex-wrap gap-2">
       {card.contact.phone ? (
-        <a className={link} href={`tel:${card.contact.phone}`}>
+        <a className={link} style={accent} href={`tel:${card.contact.phone}`}>
           <Icon name="phone" size={15} /> {t("Call the hotel")}
         </a>
       ) : null}
       {wa ? (
-        <a className={link} href={`${WHATSAPP_URL}/${wa}`} target="_blank" rel="noopener noreferrer">
+        <a className={link} style={accent} href={`${WHATSAPP_URL}/${wa}`} target="_blank" rel="noopener noreferrer">
           <Icon name="whatsapp" size={15} /> WhatsApp
         </a>
       ) : null}
       {card.contact.email ? (
-        <a className={link} href={`mailto:${card.contact.email}`}>
+        <a className={link} style={accent} href={`mailto:${card.contact.email}`}>
           <Icon name="mail" size={15} /> {t("Email")}
         </a>
       ) : null}
@@ -249,9 +292,9 @@ export function AgentCardView({ card, h }: { card: AgentCard; h: CardHandlers })
           {card.dates.map((d) => {
             const text = `${fmt.date(d.checkIn)} → ${fmt.date(d.checkOut)}`;
             return (
-              <ChipButton key={d.checkIn + d.checkOut} disabled={off} onClick={() => h.send({ message: t("Check {dates}", { dates: text }) })}>
+              <ChatPill key={d.checkIn + d.checkOut} disabled={off} onClick={() => h.send({ message: t("Check {dates}", { dates: text }) })}>
                 {fmt.range(d.checkIn, d.checkOut)}
-              </ChipButton>
+              </ChatPill>
             );
           })}
         </div>
@@ -265,10 +308,13 @@ export function AgentCardView({ card, h }: { card: AgentCard; h: CardHandlers })
               type="button"
               disabled={off}
               onClick={() => h.send({ action: { type: "choose_payment", paymentOption: o.option }, label: paymentLabel(t, o.option) })}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2 text-left text-sm hover:border-title disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border bg-white px-3.5 py-2 text-left text-[13px] shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ borderColor: "var(--eb-accent)" }}
             >
-              <span className="text-title">{paymentLabel(t, o.option)}</span>
-              <span className="text-right text-xs text-muted tabular-nums">
+              <span className="font-semibold" style={{ color: "var(--eb-accent)" }}>
+                {paymentLabel(t, o.option)}
+              </span>
+              <span className="text-right text-xs text-gray-500 tabular-nums">
                 {o.payNow > 0 ? formatINR(o.payNow) : ""}
                 {o.dueAtHotel > 0 ? <span className="block">{t("{amount} at the hotel", { amount: formatINR(o.dueAtHotel) })}</span> : null}
               </span>
@@ -280,9 +326,9 @@ export function AgentCardView({ card, h }: { card: AgentCard; h: CardHandlers })
       return h.live ? (
         <div className="flex flex-wrap gap-2">
           {card.options.map((o) => (
-            <ChipButton key={o} disabled={off} onClick={() => h.send({ message: o })}>
+            <ChatPill key={o} disabled={off} onClick={() => h.send({ message: o })}>
               {o}
-            </ChipButton>
+            </ChatPill>
           ))}
         </div>
       ) : null;

@@ -33,7 +33,8 @@ import type {
 } from "../../types/engine.ts";
 import { addDays, formatDeadline, isISODate, nightsBetween, stayNights, todayIn, weekday } from "../../lib/dates.ts";
 import { PricingCalculator, strictestTerms } from "../../lib/pricing.ts";
-import { assignGroups, decodeRooms, guestSummary, totals } from "../../lib/occupancy.ts";
+import { assignGroups, decodeRooms, emptyRoom, encodeRooms, guestSummary, totals } from "../../lib/occupancy.ts";
+import { DemoBookingAgent } from "./agent.ts";
 import { rupees } from "../../lib/money.ts";
 import {
   DEMO_EXTRAS,
@@ -146,6 +147,12 @@ export class DemoEngineServer {
   private seq: number;
   private readonly idempotency = new Map<string, CreateBookingResponse>();
   private readonly registered = new Map<string, { name: string; email: string }>();
+  /** the scripted booking chat (no AI): same cards as gian-new's agent, from this hotel's rooms */
+  private readonly agent = new DemoBookingAgent({
+    today: () => this.today(),
+    availability: (hid, checkIn, checkOut) => this.availability(hid, checkIn, checkOut, encodeRooms([emptyRoom()])),
+    hotelName: (hid) => this.propertyByHid(hid).name,
+  });
 
   constructor(options: { store?: KeyValueStore; now?: () => Date; latencyMs?: number } = {}) {
     this.store = options.store ?? new MemoryStore();
@@ -183,6 +190,9 @@ export class DemoEngineServer {
       method === m && parts.length === segments.length && segments.every((s, i) => s === "*" || s === parts[i]);
 
     if (is("GET", "booking", "property")) return this.property(params.ndid, params.hid);
+    if (is("GET", "booking-agent", "profile")) return this.agent.profile(params.hid);
+    if (is("GET", "booking-agent", "session")) return this.agent.history(req.headers?.["x-agent-session"] ?? req.headers?.["X-Agent-Session"]);
+    if (is("POST", "booking-agent", "chat")) return this.agent.chat(params.hid, body);
     if (is("GET", "booking", "locations")) return this.locations(params.ndid);
     if (is("GET", "booking", "hotels")) return this.hotels(params.q ?? "");
     if (is("GET", "booking", "calendar")) return this.calendar(params.hid, params.from, params.to);

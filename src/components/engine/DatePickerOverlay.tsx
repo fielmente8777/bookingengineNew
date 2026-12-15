@@ -43,7 +43,10 @@ export function DatePickerOverlay({
   mode = "dialog",
   align,
   keepRooms,
+  onApply,
 }: {
+  /** Set: the dates go here instead of the page's search (the booking chat asks with them). */
+  onApply?: (checkIn: ISODate, checkOut: ISODate) => void;
   /** Checkout: keep the chosen rooms (the server re-prices them), instead of going back to choose again. */
   keepRooms?: boolean;
   mode?: "popover" | "dialog";
@@ -97,6 +100,11 @@ export function DatePickerOverlay({
 
   function apply() {
     if (!start || !end) return;
+    if (onApply) {
+      onApply(start, end);
+      onClose();
+      return;
+    }
     dispatch(keepRooms ? stayEdited({ checkIn: start, checkOut: end }) : datesChosen({ checkIn: start, checkOut: end }));
     onClose();
   }
