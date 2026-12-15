@@ -478,9 +478,10 @@ try {
     await page.click(/^Check-out: /);
     await page.waitText(/Choose your dates/);
     await page.shotView("04-checkout-edit-dates-desktop");
-    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); b[b.length - 2].click(); })()`);
+    // a one-night stay late in the month, starting Monday to Thursday (Friday and Saturday need 2 nights in the demo)
+    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); const i = b.findLastIndex((x, n) => n < b.length - 1 && x.closest('td').cellIndex <= 3); window.__stayPick = i; b[i].click(); })()`);
     await sleep(150);
-    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); b[b.length - 1].click(); })()`);
+    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); b[window.__stayPick + 1].click(); })()`);
     await sleep(150);
     await page.click(/^Apply dates/);
     await page.waitFor(`!document.querySelector("[role=dialog]")`, "dates window closed");
