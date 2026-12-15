@@ -13,6 +13,7 @@ import { WHATSAPP_URL } from "@/config";
 import { EngineShell } from "@/components/layout/Shell";
 import { StateScreen } from "@/components/engine/StateScreen";
 import { Photo } from "@/components/engine/Photo";
+import { InvoiceButton } from "@/components/booking/InvoiceButton";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, Skeleton } from "@/components/ui/Surface";
 import { Icon } from "@/components/ui/Icon";
@@ -179,9 +180,13 @@ export function ConfirmationScreen() {
                 <span>{t("Due at check-in")}</span>
                 <span className="tabular-nums">{formatINR(booking.due)}</span>
               </div>
-              <button type="button" onClick={() => window.print()} className="self-start text-link hover:opacity-75 transition-opacity print:hidden">
-                {t("Download receipt")}
-              </button>
+              {booking.paid ? (
+                <InvoiceButton bookingRef={booking.bookingRef} token={last.token} />
+              ) : (
+                <button type="button" onClick={() => window.print()} className="self-start text-link hover:opacity-75 transition-opacity print:hidden">
+                  {t("Download receipt")}
+                </button>
+              )}
             </Card>
             <div className="flex flex-col gap-3 print:hidden">
               {wa ? (

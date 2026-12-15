@@ -1,0 +1,137 @@
+"use client";
+
+/**
+ * The booking assistant's chat: messages, the session token (one per hotel, kept in this
+ * browser), sending, and the payment window.
+ *
+ * One request at a time: while the assistant answers, sending is off (the server also refuses a
+ * second message with AGENT_BUSY). Nothing polls: the guest asks for the payment status, or
+ * the payment window reports back once.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAgentChatMutation, useLazyAgentHistoryQuery } from "@/services/api/engineApi";
+import { apiErrorCode, apiErrorMessage, type AnyApiError } from "@/services/api/errors";
+import { paymentGateway } from "@/services/payments/gateway";
+import type { AgentAction, AgentCard, AgentMessage, AgentState } from "@/types/agent";
+import type { EngineIds } from "@/lib/engine-link";
+
+const tokenKey = (ids: EngineIds) => `ez-agent:${ids.ndid}:${ids.hid}`;
+
+function readToken(ids: EngineIds): string | null {
+  try {
+    return window.localStorage.getItem(tokenKey(ids));
+  } catch {
+    return null;
+  }
+}
+
+function writeToken(ids: EngineIds, token: string | null) {
+  try {
+    if (token) window.localStorage.setItem(tokenKey(ids), token);
+    else window.localStorage.removeItem(tokenKey(ids));
+  } catch {
+    /* private mode: this visit only */
+  }
+}
+
+export interface PendingNote {
+  kind: "error" | "info";
+  text: string;
+}
+
+export function useBookingAssistant(ids: EngineIds, open: boolean) {
+  const [messages, setMessages] = useState<AgentMessage[]>([]);
+  const [state, setState] = useState<AgentState | null>(null);
+  const [note, setNote] = useState<PendingNote | null>(null);
+  const [paying, setPaying] = useState(false);
+  const tokenRef = useRef<string | null>(null);
+  const restored = useRef(false);
+  const [chat, { isLoading: sending }] = useAgentChatMutation();
+  const [loadHistory, { isFetching: restoring }] = useLazyAgentHistoryQuery();
+
+  // a chat already started in this browser comes back when the window first opens
+  useEffect(() => {
+    if (!open || restored.current) return;
+    restored.current = true;
+    const token = readToken(ids);
+    tokenRef.current = token;
+    if (!token) return;
+    loadHistory({ sessionToken: token })
+      .unwrap()
+      .then((h) => {
+        if (!h.messages.length) {
+          writeToken(ids, null);
+          tokenRef.current = null;
+          return;
+        }
+        setMessages(h.messages);
+        setState(h.state);
+      })
+      .catch(() => undefined);
+  }, [open, ids, loadHistory]);
+
+  const send = useCallback(
+    async (input: { message?: string; action?: AgentAction; label?: string }) => {
+      if (sending) return;
+      const text = input.message?.trim();
+      if (!text && !input.action) return;
+      setNote(null);
+      setMessages((m) => [...m, { role: "guest", text: text || input.label || "", at: new Date().toISOString() }]);
+      try {
+        const res = await chat({
+          ...(tokenRef.current ? { sessionToken: tokenRef.current } : {}),
+          ...(text ? { message: text } : {}),
+          ...(input.action ? { action: input.action } : {}),
+        }).unwrap();
+        tokenRef.current = res.sessionToken;
+        writeToken(ids, res.sessionToken);
+        setMessages((m) => [...m, res.reply]);
+        setState(res.state);
+      } catch (error) {
+        // take the guest's message back so they can send it again
+        setMessages((m) => m.slice(0, -1));
+        const err = error as AnyApiError;
+        const code = apiErrorCode(err);
+        setNote({
+          kind: code === "AGENT_BUSY" ? "info" : "error",
+          // a backend without the assistant (not deployed yet) answers ROUTE_NOT_FOUND: no server wording for guests
+          text:
+            code === "ROUTE_NOT_FOUND"
+              ? "The booking assistant isn't available right now. You can still book using the search above."
+              : apiErrorMessage(err, "The assistant couldn't answer just now. Please try again."),
+        });
+      }
+    },
+    [chat, ids, sending],
+  );
+
+  /** Opens Razorpay for the order the server made; the server then checks with Razorpay itself. */
+  const pay = useCallback(
+    async (card: Extract<AgentCard, { type: "payment" }>) => {
+      if (paying || sending) return;
+      setPaying(true);
+      try {
+        const outcome = await paymentGateway().open(card.order, { bookingRef: card.bookingRef, propertyName: card.hotelName, guest: card.guest });
+        if (outcome === "unavailable") {
+          setNote({ kind: "error", text: "The payment window couldn't open. Check your connection and try again." });
+          return;
+        }
+        await send(outcome === "submitted" ? { action: { type: "payment_submitted" }, label: "I've paid" } : { action: { type: "payment_dismissed" }, label: "I closed the payment window" });
+      } finally {
+        setPaying(false);
+      }
+    },
+    [paying, sending, send],
+  );
+
+  /** Forgets this chat in this browser (a fresh start). The booking itself is untouched. */
+  const reset = useCallback(() => {
+    writeToken(ids, null);
+    tokenRef.current = null;
+    setMessages([]);
+    setState(null);
+    setNote(null);
+  }, [ids]);
+
+  return { messages, state, note, sending, restoring, paying, send, pay, reset, dismissNote: () => setNote(null) };
+}
