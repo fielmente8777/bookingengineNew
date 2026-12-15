@@ -14,6 +14,7 @@ import type { BookingSummary } from "@/types/engine";
 import { BackLink, EngineShell, PageTitle } from "@/components/layout/Shell";
 import { RequireGuest, useSignOutOn } from "@/components/account/RequireGuest";
 import { StateScreen } from "@/components/engine/StateScreen";
+import { InvoiceButton } from "@/components/booking/InvoiceButton";
 import { Button, ButtonLink, Chip } from "@/components/ui/Button";
 import { Card, CardTitle, Notice, PriceRow, Skeleton } from "@/components/ui/Surface";
 import { STATUS_CHIP } from "./MyBookingsScreen";
@@ -137,6 +138,7 @@ function BookingDetail() {
               </Button>
             </div>
           ) : null}
+          {b.paid > 0 ? <InvoiceButton bookingRef={b.bookingRef} /> : null}
         </Card>
 
         {b.status === "confirmed" ? (
