@@ -62,7 +62,10 @@ export const engineBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBase
   });
   const token = (api.getState() as StateWithAuth).auth.session?.token;
   if (token) headers.authorization = `Bearer ${token}`;
+  // like live calls: the open hotel's ids on every request (calls that name them keep theirs)
+  const ids = (api.getState() as StateWithAuth).engine.ids;
+  const params = ids ? { ndid: ids.ndid, hid: ids.hid, ...(req.params ?? {}) } : req.params;
   const server = await demoServer();
-  const res = await server.handle({ url: req.url, method: req.method, params: req.params, body: req.body, headers });
+  const res = await server.handle({ url: req.url, method: req.method, params, body: req.body, headers });
   return "error" in res ? { error: { status: res.error.status, data: res.error.data } } : { data: res.data };
 };

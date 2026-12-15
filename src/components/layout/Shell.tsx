@@ -185,8 +185,8 @@ export function EngineShell({
         {children}
       </main>
       {footer ? <SiteFooter property={property} /> : null}
-      {/* the AI booking chat: on the hotel's own pages, not during checkout or in the demo */}
-      {header === "site" && !IS_DEMO ? <BookingAssistant /> : null}
+      {/* the AI booking chat: on the hotel's own pages, not during checkout (the demo has a scripted one) */}
+      {header === "site" ? <BookingAssistant /> : null}
     </div>
   );
 }

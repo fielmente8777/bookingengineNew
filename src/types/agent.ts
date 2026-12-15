@@ -108,3 +108,17 @@ export interface AgentHistory {
   messages: AgentMessage[];
   state: AgentState;
 }
+
+/** GET /public/booking-agent/profile: the hotel's website chatbot look, and whether the chat is on. */
+export interface AgentProfile {
+  /** false: no chat button (switched off, no AI, or paused by Eazotel staff) */
+  available: boolean;
+  botName: string | null;
+  description: string | null;
+  avatarUrl: string | null;
+  welcomeMessage: string | null;
+  /** null: the engine's own colours */
+  theme: { primary: string; onPrimary: string; accent: string; onAccent: string } | null;
+  contact: { phone: string | null; email: string | null };
+  showBranding: boolean;
+}

@@ -10,7 +10,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAgentChatMutation, useLazyAgentHistoryQuery } from "@/services/api/engineApi";
-import { apiErrorCode, apiErrorMessage, type AnyApiError } from "@/services/api/errors";
+import { apiErrorCode, type AnyApiError } from "@/services/api/errors";
+import { useT, type Translate } from "@/i18n/I18nProvider";
 import { paymentGateway } from "@/services/payments/gateway";
 import type { AgentAction, AgentCard, AgentMessage, AgentState } from "@/types/agent";
 import type { EngineIds } from "@/lib/engine-link";
@@ -34,12 +35,29 @@ function writeToken(ids: EngineIds, token: string | null) {
   }
 }
 
+/** What the guest sees when a message fails: in their language, never the server's wording. */
+function failureText(t: Translate, code: string | null): string {
+  switch (code) {
+    case "AGENT_BUSY":
+      return t("Still working on your last message. Please wait a moment.");
+    case "AGENT_DAILY_LIMIT":
+      return t("The booking assistant is very busy today. Please book on the page or contact the hotel.");
+    case "AGENT_OFF":
+    case "AGENT_UNAVAILABLE":
+    case "ROUTE_NOT_FOUND":
+      return t("The booking assistant isn't available right now. You can still book using the search above.");
+    default:
+      return t("The assistant couldn't answer just now. Please try again.");
+  }
+}
+
 export interface PendingNote {
   kind: "error" | "info";
   text: string;
 }
 
 export function useBookingAssistant(ids: EngineIds, open: boolean) {
+  const t = useT();
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [state, setState] = useState<AgentState | null>(null);
   const [note, setNote] = useState<PendingNote | null>(null);
@@ -76,7 +94,8 @@ export function useBookingAssistant(ids: EngineIds, open: boolean) {
       const text = input.message?.trim();
       if (!text && !input.action) return;
       setNote(null);
-      setMessages((m) => [...m, { role: "guest", text: text || input.label || "", at: new Date().toISOString() }]);
+      // a label shows instead of what is sent (a button's name, or picked dates in the guest's language)
+      setMessages((m) => [...m, { role: "guest", text: input.label || text || "", at: new Date().toISOString() }]);
       try {
         const res = await chat({
           ...(tokenRef.current ? { sessionToken: tokenRef.current } : {}),
@@ -92,17 +111,10 @@ export function useBookingAssistant(ids: EngineIds, open: boolean) {
         setMessages((m) => m.slice(0, -1));
         const err = error as AnyApiError;
         const code = apiErrorCode(err);
-        setNote({
-          kind: code === "AGENT_BUSY" ? "info" : "error",
-          // a backend without the assistant (not deployed yet) answers ROUTE_NOT_FOUND: no server wording for guests
-          text:
-            code === "ROUTE_NOT_FOUND"
-              ? "The booking assistant isn't available right now. You can still book using the search above."
-              : apiErrorMessage(err, "The assistant couldn't answer just now. Please try again."),
-        });
+        setNote({ kind: code === "AGENT_BUSY" ? "info" : "error", text: failureText(t, code) });
       }
     },
-    [chat, ids, sending],
+    [chat, ids, sending, t],
   );
 
   /** Opens Razorpay for the order the server made; the server then checks with Razorpay itself. */
@@ -113,15 +125,19 @@ export function useBookingAssistant(ids: EngineIds, open: boolean) {
       try {
         const outcome = await paymentGateway().open(card.order, { bookingRef: card.bookingRef, propertyName: card.hotelName, guest: card.guest });
         if (outcome === "unavailable") {
-          setNote({ kind: "error", text: "The payment window couldn't open. Check your connection and try again." });
+          setNote({ kind: "error", text: t("The payment window couldn't open. Check your connection and try again.") });
           return;
         }
-        await send(outcome === "submitted" ? { action: { type: "payment_submitted" }, label: "I've paid" } : { action: { type: "payment_dismissed" }, label: "I closed the payment window" });
+        await send(
+          outcome === "submitted"
+            ? { action: { type: "payment_submitted" }, label: t("I've paid") }
+            : { action: { type: "payment_dismissed" }, label: t("I closed the payment window") },
+        );
       } finally {
         setPaying(false);
       }
     },
-    [paying, sending, send],
+    [paying, sending, send, t],
   );
 
   /** Forgets this chat in this browser (a fresh start). The booking itself is untouched. */

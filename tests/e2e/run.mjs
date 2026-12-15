@@ -171,7 +171,9 @@ class Page {
       }
       await sleep(100);
     }
-    throw new Error(`Timed out waiting for ${what}. Page says:\n${(await this.text()).slice(0, 600)}`);
+    // an open window (dialog, chat) says more than the page behind it
+    const said = await this.eval(`[...document.querySelectorAll("[role=dialog]")].map((d) => d.innerText).join("\\n---\\n") || document.body.innerText`).catch(() => this.text());
+    throw new Error(`Timed out waiting for ${what}. Page says:\n${String(said).slice(-900)}`);
   }
   text() {
     return this.eval(`document.body ? document.body.innerText : ""`);
@@ -618,6 +620,81 @@ try {
     await page.waitText(/paused/i);
     await page.shot("bookings-paused-desktop");
     page.assertNoErrors("paused");
+  });
+  // ---------------------------------------------------------------- booking chat (scripted demo agent)
+  const CHAT = `[role=dialog][aria-label="Booking assistant"]`;
+  /** Click a button inside the chat window whose text matches (the page behind has its own buttons). */
+  const chatClick = async (re) => {
+    const ok = await page.retry(() => page.eval(`(() => { const b = [...document.querySelectorAll('${CHAT} button')].find((x) => !x.disabled && ${re}.test(x.innerText.trim())); if (!b) return false; b.click(); return true; })()`));
+    if (!ok) throw new Error(`Nothing in the chat to click matching ${re}`);
+    await sleep(150);
+  };
+
+  await step("Booking chat: hotel's look, rooms, details, summary, confirm", async () => {
+    await page.size(1440, false);
+    await page.goto(`/?${ENGINE}`);
+    await page.click(/^Chat with us to book$/);
+    await page.waitFor(`!!document.querySelector('${CHAT}')`, "chat window");
+    // the hotel's chatbot look: its name, welcome text and colour (#7a1f2b) on the header
+    await page.waitText(/Haveli Concierge/);
+    await page.waitText(/Namaste! I'm the Haveli's booking assistant/);
+    const header = await page.eval(`getComputedStyle(document.querySelector('${CHAT} header')).backgroundColor`);
+    if (header !== "rgb(122, 31, 43)") throw new Error(`Header colour is ${header}, not the hotel's chatbot colour.`);
+    await page.shotView("20-chat-open-desktop");
+
+    // the stay already on the page is the first suggestion
+    if (!(await page.eval(`[...document.querySelectorAll('${CHAT} button')].some((b) => /^Rooms for \\d/.test(b.innerText.trim()))`))) {
+      throw new Error("The page's stay isn't offered as a suggestion.");
+    }
+    await page.fill(/^Message$/, "Rooms for this weekend");
+    await page.click(/^Send$/);
+    await page.waitText(/Here are our rooms for 2 nights,/);
+    await page.shotView("21-chat-rooms-desktop");
+    await chatClick(/^Choose$/);
+    await page.waitText(/Please send the guest's full name/);
+    await page.fill(/^Message$/, "Aditi Sharma, +91 98765 43210, aditi@example.com");
+    await page.click(/^Send$/); // the round send button (icon only, named by aria-label)
+    await page.waitText(/Please check it and confirm/);
+    await page.waitFor(`document.querySelector('${CHAT}').innerText.includes("aditi@example.com")`, "summary with the guest's email");
+    await page.shotView("22-chat-summary-desktop");
+    await chatClick(/^Confirm booking$/);
+    await page.waitText(/You're booked! Your reference is DEMO-AI-/);
+    await page.shotView("23-chat-booked-desktop");
+    page.assertNoErrors("chat");
+  });
+
+  await step("Booking chat: full screen on phones; dates from the engine's calendar", async () => {
+    await page.size(390, false);
+    await page.goto(`/?${ENGINE}`);
+    await page.click(/^Chat with us to book$/);
+    await page.waitFor(`!!document.querySelector('${CHAT}')`, "chat window");
+    const size = await page.eval(`(() => { const r = document.querySelector('${CHAT}').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), innerWidth, innerHeight].join(" "); })()`);
+    const [w, h, vw, vh] = size.split(" ").map(Number);
+    if (Math.abs(w - vw) > 4 || Math.abs(h - vh) > 4) throw new Error(`The chat doesn't fill the phone screen (chat ${w}×${h}, screen ${vw}×${vh}).`);
+    if (await page.eval(`!!document.querySelector('button[aria-label="Chat with us to book"]')`)) throw new Error("The chat button shows over the open chat on a phone.");
+    await page.click(/^Choose dates$/);
+    await page.waitText(/Choose your dates/);
+    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); const i = b.findLastIndex((x, n) => n < b.length - 1 && x.closest('td').cellIndex <= 3); window.__chatPick = i; b[i].click(); })()`);
+    await sleep(150);
+    await page.eval(`(() => { const b = [...document.querySelectorAll('[role=dialog] [role=grid] button')].filter((b) => !b.disabled && !/booked/.test(b.ariaLabel)); b[window.__chatPick + 1].click(); })()`);
+    await sleep(150);
+    await page.click(/^Apply dates/);
+    await page.waitText(/Here are our rooms for 1 night,/);
+    await page.shotView("24-chat-rooms-mobile");
+    page.assertNoErrors("chat mobile");
+  });
+
+  await step("Booking chat: no chat button where the chat is off; engine colours without a hotel chatbot", async () => {
+    await page.size(1440, false);
+    await page.goto(`/?id=demo&hid=demo-paused&checkin=${checkIn}&checkout=${checkOut}`);
+    await page.waitText(/paused/i);
+    await sleep(1200);
+    if (await page.eval(`!!document.querySelector('button[aria-label="Chat with us to book"]')`)) throw new Error("A chat button shows where the chat is off.");
+    await page.goto(`/?id=demo&hid=demo-minimal`);
+    await page.click(/^Chat with us to book$/);
+    await page.waitText(/I can check availability, show you rooms and prices/);
+    await page.shotView("25-chat-engine-colours-desktop");
+    page.assertNoErrors("chat minimal");
   });
 } finally {
   page?.cdp.close();

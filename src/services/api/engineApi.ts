@@ -24,7 +24,7 @@ import type {
   QuoteRequest,
   RazorpayOrder,
 } from "@/types/engine";
-import type { AgentChatRequest, AgentChatResponse, AgentHistory } from "@/types/agent";
+import type { AgentChatRequest, AgentChatResponse, AgentHistory, AgentProfile } from "@/types/agent";
 
 export interface OtpSent {
   sentTo: string;
@@ -79,6 +79,12 @@ export const engineApi = createApi({
     /** One guest message (or button) to the booking assistant; answers its reply and cards. */
     agentChat: b.mutation<AgentChatResponse, AgentChatRequest>({
       query: (body) => ({ url: "booking-agent/chat", method: "POST", body }),
+    }),
+    /** The hotel's chatbot look (name, photo, colours) and whether to show the chat at all. */
+    agentProfile: b.query<AgentProfile, { ndid: string; hid: string }>({
+      // the ids are the cache key: another hotel opened in this tab gets its own look
+      query: ({ ndid, hid }) => ({ url: "booking-agent/profile", params: { ndid, hid } }),
+      keepUnusedDataFor: 600,
     }),
     /** The chat so far, to show it again after a reload. */
     agentHistory: b.query<AgentHistory, { sessionToken: string }>({
@@ -150,6 +156,7 @@ export const {
   useGetQuoteQuery,
   useSendEnquiryMutation,
   useAgentChatMutation,
+  useAgentProfileQuery,
   useLazyAgentHistoryQuery,
   useCreateBookingMutation,
   useGetBookingByTokenQuery,

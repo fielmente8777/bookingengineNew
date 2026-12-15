@@ -264,7 +264,59 @@ input[type="number"]::-webkit-outer-spin-button {
   pointer-events: none;
 }
 
+/* ---------- booking chat: the same motion as the hotels' website chatbot ---------- */
+@keyframes ez-chat-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ez-chat-pop {
+  animation: ez-chat-pop 0.22s ease-out both;
+}
+/* the chat button rings a few times, so guests notice it */
+@keyframes ez-chat-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+.ez-chat-ring {
+  animation: ez-chat-ring 1.6s ease-out 3;
+}
+/* chat ↔ close icon on the button */
+@keyframes ez-chat-swap {
+  from {
+    transform: rotate(-90deg) scale(0.5);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ez-chat-swap {
+  animation: ez-chat-swap 0.25s ease-out;
+}
+.ez-chat-scroll {
+  scrollbar-width: none;
+}
+.ez-chat-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ez-chat-pop,
+  .ez-chat-ring,
+  .ez-chat-swap,
   .ez-skeleton,
   .ez-sheet-in,
   .ez-fade-in,
