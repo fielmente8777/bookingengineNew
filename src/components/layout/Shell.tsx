@@ -19,6 +19,7 @@ import type { Property, SocialKind } from "@/types/engine";
 import { Icon, type IconName } from "../ui/Icon";
 import { LanguageMenu } from "./LanguageMenu";
 import { LocationOverlay } from "../engine/LocationOverlay";
+import { BookingAssistant } from "../chat/BookingAssistant";
 
 export function Brand({ name, logoUrl, href, invert = false }: { name: string; logoUrl?: string; href?: string; invert?: boolean }) {
   // a hotel's saved logo can disappear from storage: show its name instead of a broken image
@@ -184,6 +185,8 @@ export function EngineShell({
         {children}
       </main>
       {footer ? <SiteFooter property={property} /> : null}
+      {/* the AI booking chat: on the hotel's own pages, not during checkout or in the demo */}
+      {header === "site" && !IS_DEMO ? <BookingAssistant /> : null}
     </div>
   );
 }
