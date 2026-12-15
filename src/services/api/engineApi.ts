@@ -24,6 +24,7 @@ import type {
   QuoteRequest,
   RazorpayOrder,
 } from "@/types/engine";
+import type { AgentChatRequest, AgentChatResponse, AgentHistory } from "@/types/agent";
 
 export interface OtpSent {
   sentTo: string;
@@ -72,6 +73,17 @@ export const engineApi = createApi({
     }),
     sendEnquiry: b.mutation<{ enquiryId: string }, EnquiryRequest>({
       query: (body) => ({ url: "booking/enquiries", method: "POST", body }),
+    }),
+
+    // ---------------------------------------------------------------- AI booking assistant
+    /** One guest message (or button) to the booking assistant; answers its reply and cards. */
+    agentChat: b.mutation<AgentChatResponse, AgentChatRequest>({
+      query: (body) => ({ url: "booking-agent/chat", method: "POST", body }),
+    }),
+    /** The chat so far, to show it again after a reload. */
+    agentHistory: b.query<AgentHistory, { sessionToken: string }>({
+      query: ({ sessionToken }) => ({ url: "booking-agent/session", headers: { "X-Agent-Session": sessionToken } }),
+      keepUnusedDataFor: 0,
     }),
 
     // ---------------------------------------------------------------- booking
@@ -137,6 +149,8 @@ export const {
   useGetAvailabilityQuery,
   useGetQuoteQuery,
   useSendEnquiryMutation,
+  useAgentChatMutation,
+  useLazyAgentHistoryQuery,
   useCreateBookingMutation,
   useGetBookingByTokenQuery,
   useRetryPaymentMutation,
