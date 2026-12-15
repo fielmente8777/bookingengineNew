@@ -80,25 +80,48 @@ function SendIcon() {
   );
 }
 
-/** The bot's photo from the dashboard, else the hotel logo, else a chat icon on the theme colour. */
-function Avatar({ url, className }: { url: string | null; className: string }) {
-  const [broken, setBroken] = useState(false);
-  if (url && !broken) {
-    // eslint-disable-next-line @next/next/no-img-element -- the photo can be on any host the dashboard uploads to
-    return <img src={url} alt="" onError={() => setBroken(true)} className={cn(className, "shrink-0 rounded-full bg-white object-cover")} />;
+/** A hotel concierge bell: the assistant's sign when the hotel has no bot photo or logo. */
+function ConciergeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M12 6.5V5M10.5 5h3" />
+      <path d="M4.5 16.5a7.5 7.5 0 0 1 15 0" />
+      <path d="M3 16.5h18v1.25a.75.75 0 0 1-.75.75H3.75a.75.75 0 0 1-.75-.75z" fill="currentColor" stroke="none" />
+      <path d="M8.2 12.6a4.6 4.6 0 0 1 2.6-2.3" strokeWidth={1.5} opacity={0.7} />
+    </svg>
+  );
+}
+
+/**
+ * The bot's photo from the dashboard (fills the circle), else the hotel logo (shown whole on
+ * white, as logos are rarely square), else a concierge bell on the theme colour.
+ */
+function Avatar({ photo, logo, className }: { photo: string | null; logo: string | null; className: string }) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const url = [photo, logo].find((u): u is string => Boolean(u) && !broken.includes(u!)) ?? null;
+  if (url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- the photo can be on any host the dashboard uploads to
+      <img
+        src={url}
+        alt=""
+        onError={() => setBroken((b) => [...b, url])}
+        className={cn(className, "shrink-0 rounded-full bg-white", url === photo ? "object-cover" : "object-contain p-[3px]")}
+      />
+    );
   }
   return (
     <span className={cn(className, "flex shrink-0 items-center justify-center rounded-full")} style={{ background: "var(--eb-primary)", color: "var(--eb-on-primary)" }}>
-      <ChatIcon size={14} />
+      <ConciergeIcon className="size-[62%]" />
     </span>
   );
 }
 
-function TypingDots({ avatar }: { avatar: string | null }) {
+function TypingDots({ avatar }: { avatar: { photo: string | null; logo: string | null } }) {
   const t = useT();
   return (
     <div className="ez-chat-pop mt-3 flex items-end gap-2" role="status" aria-label={t("The assistant is typing")}>
-      <Avatar url={avatar} className="size-7" />
+      <Avatar {...avatar} className="size-7" />
       <span className="inline-flex items-center gap-1 rounded-2xl rounded-bl-md bg-white px-3.5 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-black/[0.04]">
         {[0, 150, 300].map((d) => (
           <span key={d} className="size-1.5 animate-bounce rounded-full bg-gray-400" style={{ animationDelay: `${d}ms` }} />
@@ -133,7 +156,7 @@ function AssistantWidget({ property, profile }: { property: Property; profile: A
   const busy = chat.sending || chat.restoring;
 
   const name = profile.botName || property.name;
-  const avatar = profile.avatarUrl || property.logoUrl || null;
+  const avatar = { photo: profile.avatarUrl || null, logo: property.logoUrl || null };
   const phone = profile.contact.phone || property.contact.phone || null;
   const email = profile.contact.email || property.contact.email || null;
   const vars = useMemo(() => themeVars(profile.theme), [profile.theme]);
@@ -261,7 +284,7 @@ function AssistantWidget({ property, profile }: { property: Property; profile: A
             <header className="relative shrink-0 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5" style={{ background: "var(--eb-primary)", color: "var(--eb-on-primary)" }}>
               <div className="flex items-center gap-3">
                 <span className="relative shrink-0">
-                  <Avatar url={avatar} className="size-10 ring-2 ring-white/30" />
+                  <Avatar {...avatar} className="size-10 ring-2 ring-white/30" />
                   <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-400 ring-2" style={{ ["--tw-ring-color" as string]: "var(--eb-primary)" }} />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -300,7 +323,7 @@ function AssistantWidget({ property, profile }: { property: Property; profile: A
               <p className="mx-auto mb-3 rounded-full bg-black/[0.04] px-3 py-1 text-[11px] font-medium text-gray-500">{fmt.date(todayIn(property.timezone))}</p>
 
               <div className="ez-chat-pop flex items-end gap-2">
-                <Avatar url={avatar} className="size-7" />
+                <Avatar {...avatar} className="size-7" />
                 <div className="max-w-[80%] rounded-2xl rounded-bl-md bg-white px-3.5 py-2.5 text-[14px] leading-relaxed text-gray-800 shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-black/[0.04]">
                   {welcome}
                 </div>
@@ -335,7 +358,7 @@ function AssistantWidget({ property, profile }: { property: Property; profile: A
                   <div key={i} className={cn("ez-chat-pop flex flex-col gap-2", startsGroup ? "mt-3" : "mt-1")}>
                     {m.text ? (
                       <div className="flex items-end gap-2">
-                        <Avatar url={avatar} className="size-7" />
+                        <Avatar {...avatar} className="size-7" />
                         <div className="max-w-[80%] rounded-2xl rounded-bl-md bg-white px-3.5 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-line text-gray-800 shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-black/[0.04]">
                           {m.text}
                         </div>
@@ -347,7 +370,7 @@ function AssistantWidget({ property, profile }: { property: Property; profile: A
                           <AgentCardView
                             key={j}
                             card={card}
-                            h={{ live: i === lastAgent, busy, paying: chat.paying, send: (input) => void chat.send(input), pay: (c) => void chat.pay(c) }}
+                            h={{ live: i === lastAgent, busy, paying: chat.paying, send: (input) => void chat.send(input), pay: (c) => void chat.pay(c), invoice: chat.invoice }}
                           />
                         ))}
                       </div>

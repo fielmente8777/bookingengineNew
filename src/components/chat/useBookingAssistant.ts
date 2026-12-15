@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAgentChatMutation, useLazyAgentHistoryQuery } from "@/services/api/engineApi";
 import { apiErrorCode, type AnyApiError } from "@/services/api/errors";
 import { useT, type Translate } from "@/i18n/I18nProvider";
+import { API_URL, IS_DEMO } from "@/config";
 import { paymentGateway } from "@/services/payments/gateway";
 import type { AgentAction, AgentCard, AgentMessage, AgentState } from "@/types/agent";
 import type { EngineIds } from "@/lib/engine-link";
@@ -140,6 +141,38 @@ export function useBookingAssistant(ids: EngineIds, open: boolean) {
     [paying, sending, send, t],
   );
 
+  /**
+   * Downloads the invoice of the booking made in this chat. The server finds the booking from
+   * the chat's session token (the booking's own access token never comes to the browser).
+   */
+  const invoice = useCallback(
+    async (bookingRef: string): Promise<boolean> => {
+      if (IS_DEMO) {
+        window.print();
+        return true;
+      }
+      const token = tokenRef.current;
+      if (!token) return false;
+      try {
+        const res = await fetch(`${API_URL}/api/v1/public/booking-agent/invoice?${new URLSearchParams({ ndid: ids.ndid, hid: ids.hid })}`, {
+          headers: { "x-agent-session": token },
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!res.ok) return false;
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `invoice-${bookingRef}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [ids],
+  );
+
   /** Forgets this chat in this browser (a fresh start). The booking itself is untouched. */
   const reset = useCallback(() => {
     writeToken(ids, null);
@@ -149,5 +182,5 @@ export function useBookingAssistant(ids: EngineIds, open: boolean) {
     setNote(null);
   }, [ids]);
 
-  return { messages, state, note, sending, restoring, paying, send, pay, reset, dismissNote: () => setNote(null) };
+  return { messages, state, note, sending, restoring, paying, send, pay, invoice, reset, dismissNote: () => setNote(null) };
 }

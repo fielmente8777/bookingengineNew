@@ -70,7 +70,18 @@ export type AgentCard =
     }
   | { type: "payment_options"; options: { option: PaymentOption; payNow: Paise; dueAtHotel: Paise }[] }
   | { type: "payment"; bookingRef: string; order: RazorpayOrder; guest: { name: string; email: string; phone: string }; hotelName: string }
-  | { type: "booking"; bookingRef: string; status: string; checkIn: string; checkOut: string; total: Paise; paid: Paise; due: Paise }
+  | {
+      type: "booking";
+      bookingRef: string;
+      status: string;
+      checkIn: string;
+      checkOut: string;
+      total: Paise;
+      paid: Paise;
+      due: Paise;
+      /** paid online: the invoice can be downloaded from the chat */
+      invoice?: boolean;
+    }
   | { type: "handover"; contact: { phone?: string; whatsapp?: string; email?: string } }
   | { type: "quick_replies"; options: string[] };
 

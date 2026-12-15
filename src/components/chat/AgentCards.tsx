@@ -5,7 +5,7 @@
  * (gian-new re-reads it), never from the AI's text. Only the newest message's cards can be
  * used: older ones are shown for reference with their buttons switched off.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { WHATSAPP_URL } from "@/config";
 import { useT, type Translate } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
@@ -22,6 +22,8 @@ export interface CardHandlers {
   paying: boolean;
   send: (input: { message?: string; action?: AgentAction; label?: string }) => void;
   pay: (card: Extract<AgentCard, { type: "payment" }>) => void;
+  /** downloads the invoice of the chat's booking; false when it couldn't */
+  invoice: (bookingRef: string) => Promise<boolean>;
 }
 
 function paymentLabel(t: Translate, option: PaymentOption): string {
@@ -226,9 +228,18 @@ function PaymentCard({ card, h }: { card: Extract<AgentCard, { type: "payment" }
   );
 }
 
-function BookingCard({ card }: { card: Extract<AgentCard, { type: "booking" }> }) {
+function BookingCard({ card, h }: { card: Extract<AgentCard, { type: "booking" }>; h: CardHandlers }) {
   const t = useT();
   const fmt = useFmt();
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function download() {
+    setLoading(true);
+    setFailed(false);
+    const ok = await h.invoice(card.bookingRef);
+    setLoading(false);
+    setFailed(!ok);
+  }
   return (
     <Box className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -241,6 +252,18 @@ function BookingCard({ card }: { card: Extract<AgentCard, { type: "booking" }> }
       <Line label={t("Total")} value={formatINR(card.total)} />
       <Line label={t("Paid")} value={formatINR(card.paid)} />
       {card.due > 0 ? <Line label={t("Due")} value={formatINR(card.due)} strong /> : null}
+      {card.invoice ? (
+        <div className="mt-1.5 flex flex-col gap-1">
+          <ThemedButton outline loading={loading} disabled={loading} icon={<Icon name="download" size={15} />} onClick={() => void download()}>
+            {t("Download invoice")}
+          </ThemedButton>
+          {failed ? (
+            <p role="alert" className="text-xs text-danger-text">
+              {t("We couldn't download the invoice. Please try again.")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </Box>
   );
 }
@@ -283,7 +306,7 @@ export function AgentCardView({ card, h }: { card: AgentCard; h: CardHandlers })
     case "payment":
       return <PaymentCard card={card} h={h} />;
     case "booking":
-      return <BookingCard card={card} />;
+      return <BookingCard card={card} h={h} />;
     case "handover":
       return <HandoverCard card={card} />;
     case "alternatives":
