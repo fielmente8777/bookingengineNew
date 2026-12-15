@@ -660,6 +660,9 @@ try {
     await chatClick(/^Confirm booking$/);
     await page.waitText(/You're booked! Your reference is DEMO-AI-/);
     await page.shotView("23-chat-booked-desktop");
+    // paid online: the booking card offers the invoice; the bot has no photo or logo, so the bell shows
+    await page.waitFor(`[...document.querySelectorAll('${CHAT} button')].some((b) => b.innerText.trim() === "Download invoice")`, "invoice button on the paid chat booking");
+    await page.waitFor(`document.querySelector('${CHAT}').innerText.includes("Paid online")`, "paid online in the chat");
     page.assertNoErrors("chat");
   });
 

@@ -206,9 +206,10 @@ export class DemoBookingAgent {
         tax: tax as Paise,
         taxLabel: "GST 12%",
         total: total as Paise,
-        paymentOption: "hotel",
-        payNow: 0 as Paise,
-        dueAtHotel: total as Paise,
+        // demo-haveli pays online (so its booking has an invoice); the others pay at the hotel
+        paymentOption: DemoBookingAgent.paysOnline(s.hid) ? "full" : "hotel",
+        payNow: (DemoBookingAgent.paysOnline(s.hid) ? total : 0) as Paise,
+        dueAtHotel: (DemoBookingAgent.paysOnline(s.hid) ? 0 : total) as Paise,
         cancellationText: sel.cancellationText,
         guest: { fullName, phone, email },
         expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
@@ -220,11 +221,27 @@ export class DemoBookingAgent {
     const sel = s.selection!;
     const total = sel.stayPrice + Math.round(sel.stayPrice * 0.12);
     const bookingRef = `DEMO-AI-${String(++this.seq).padStart(4, "0")}`;
-    s.state = { ...s.state, step: "confirmed", bookingRef, bookingStatus: "confirmed", paymentStatus: "pay_at_hotel" };
+    const online = DemoBookingAgent.paysOnline(s.hid);
+    s.state = { ...s.state, step: "confirmed", bookingRef, bookingStatus: "confirmed", paymentStatus: online ? "paid" : "pay_at_hotel" };
     s.confirmationId = null;
-    return say(`You're booked! Your reference is ${bookingRef}. Pay at the hotel when you arrive. (Demo: nothing was booked.)`, [
-      { type: "booking", bookingRef, status: "confirmed", checkIn: s.state.checkIn!, checkOut: s.state.checkOut!, total: total as Paise, paid: 0 as Paise, due: total as Paise },
+    const how = online ? "Paid online: your invoice is below and in your email." : "Pay at the hotel when you arrive.";
+    return say(`You're booked! Your reference is ${bookingRef}. ${how} (Demo: nothing was booked or charged.)`, [
+      {
+        type: "booking",
+        bookingRef,
+        status: "confirmed",
+        checkIn: s.state.checkIn!,
+        checkOut: s.state.checkOut!,
+        total: total as Paise,
+        paid: (online ? total : 0) as Paise,
+        due: (online ? 0 : total) as Paise,
+        ...(online ? { invoice: true } : {}),
+      },
     ]);
+  }
+
+  private static paysOnline(hid: string): boolean {
+    return hid === "demo-haveli";
   }
 
   private nextFriday(): ISODate {
