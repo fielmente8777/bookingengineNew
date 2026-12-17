@@ -7,7 +7,7 @@ import { useGetBookingByTokenQuery } from "@/services/api/engineApi";
 import { useT } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { formatTime } from "@/lib/dates";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { buildIcs } from "@/lib/ics";
 import { WHATSAPP_URL } from "@/config";
 import { EngineShell } from "@/components/layout/Shell";
@@ -19,6 +19,7 @@ import { Card, Skeleton } from "@/components/ui/Surface";
 import { Icon } from "@/components/ui/Icon";
 
 export function ConfirmationScreen() {
+  const { charged } = useMoney();
   const t = useT();
   const f = useFmt();
   const { href, property } = useEngine();
@@ -168,17 +169,17 @@ export function ConfirmationScreen() {
               <h2 className="text-lg font-medium text-title">{t("Payment")}</h2>
               <div className="flex justify-between text-title">
                 <span>{t("Total")}</span>
-                <span className="tabular-nums">{formatINR(booking.total)}</span>
+                <span className="tabular-nums">{charged(booking.total)}</span>
               </div>
               {booking.paid ? (
                 <div className="flex justify-between text-success-text">
                   <span>{t("Paid now")}</span>
-                  <span className="tabular-nums">{formatINR(booking.paid)}</span>
+                  <span className="tabular-nums">{charged(booking.paid)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between border-t border-line-soft pt-3 text-[17px] font-medium text-title">
                 <span>{t("Due at check-in")}</span>
-                <span className="tabular-nums">{formatINR(booking.due)}</span>
+                <span className="tabular-nums">{charged(booking.due)}</span>
               </div>
               {booking.paid ? (
                 <InvoiceButton bookingRef={booking.bookingRef} token={last.token} />

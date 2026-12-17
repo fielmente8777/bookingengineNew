@@ -16,7 +16,7 @@ import { promoSet, roomsSelected } from "@/store/slices/cart";
 import { useT } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { apiErrorMessage } from "@/services/api/errors";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { cn } from "@/lib/cn";
 import type { PaymentPlan, Quote } from "@/types/engine";
 import { WHATSAPP_URL } from "@/config";
@@ -65,6 +65,7 @@ function usePaymentNote() {
 }
 
 function PriceLines({ quote, dark }: { quote: Quote; dark: boolean }) {
+  const { money } = useMoney();
   const t = useT();
   const sub = dark ? "text-white/75" : "text-body";
   return (
@@ -72,19 +73,19 @@ function PriceLines({ quote, dark }: { quote: Quote; dark: boolean }) {
       {quote.lines.map((l, i) => (
         <div key={i} className="flex justify-between gap-4">
           <span className={l.kind === "room" ? "" : sub}>{l.label}</span>
-          <span className="tabular-nums">{l.amount === 0 ? t("Free") : formatINR(l.amount)}</span>
+          <span className="tabular-nums">{l.amount === 0 ? t("Free") : money(l.amount)}</span>
         </div>
       ))}
       {quote.tax ? (
         <div className={cn("flex justify-between gap-4", sub)}>
           <span>{t("Taxes & fees")}</span>
-          <span className="tabular-nums">{formatINR(quote.tax)}</span>
+          <span className="tabular-nums">{money(quote.tax)}</span>
         </div>
       ) : null}
       {quote.discount ? (
         <div className="flex justify-between gap-4 text-[#4ade80]">
           <span>{t("You save")}</span>
-          <span className="tabular-nums">−{formatINR(quote.discount)}</span>
+          <span className="tabular-nums">−{money(quote.discount)}</span>
         </div>
       ) : null}
     </div>
@@ -92,6 +93,7 @@ function PriceLines({ quote, dark }: { quote: Quote; dark: boolean }) {
 }
 
 export function StaySearchCard() {
+  const { money } = useMoney();
   const t = useT();
   const f = useFmt();
   const stay = useStay();
@@ -136,7 +138,7 @@ export function StaySearchCard() {
               <Icon name="card" size={17} className="text-white/70" />
               {t("Total")}
             </span>
-            <span className="text-2xl font-medium tabular-nums">{formatINR(quote.total)}</span>
+            <span className="text-2xl font-medium tabular-nums">{money(quote.total)}</span>
           </div>
         </div>
       ) : (
@@ -187,6 +189,7 @@ export function StayStrip() {
 
 /** Phones: total and Continue, fixed at the bottom once a room is chosen. */
 export function MobileTotalBar() {
+  const { money } = useMoney();
   const t = useT();
   const f = useFmt();
   const stay = useStay();
@@ -201,7 +204,7 @@ export function MobileTotalBar() {
       <div className="h-24 lg:hidden" aria-hidden />
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 bg-inverse px-5 py-4 text-on-inverse lg:hidden">
         <div className="min-w-0">
-          <p className="text-xl font-medium tabular-nums">{quote && ready ? formatINR(quote.total) : t("{done} of {all} rooms", { done: selected, all: stay.rooms.length })}</p>
+          <p className="text-xl font-medium tabular-nums">{quote && ready ? money(quote.total) : t("{done} of {all} rooms", { done: selected, all: stay.rooms.length })}</p>
           <p className="truncate text-[12px] text-white/70">
             {f.nights(stay.nights)} · {t("incl. taxes")} · {note.split(" · ")[0]}
           </p>
@@ -238,6 +241,7 @@ function DateTile({ label, value, onClick }: { label: string; value: string; onC
  * fits and re-priced, so the guest doesn't start over.
  */
 export function CheckoutSummary({ plan, action, footer }: { plan?: PaymentPlan; action?: ReactNode; footer?: ReactNode }) {
+  const { money } = useMoney();
   const t = useT();
   const f = useFmt();
   const { property, href } = useEngine();
@@ -296,7 +300,7 @@ export function CheckoutSummary({ plan, action, footer }: { plan?: PaymentPlan; 
               <Icon name="card" size={17} className="text-white/70" />
               {t("Total")}
             </span>
-              <span className="text-2xl font-medium tabular-nums">{formatINR(quote.total)}</span>
+              <span className="text-2xl font-medium tabular-nums">{money(quote.total)}</span>
             </div>
           </div>
         ) : (
@@ -308,11 +312,11 @@ export function CheckoutSummary({ plan, action, footer }: { plan?: PaymentPlan; 
         <div className="flex flex-col gap-1.5 rounded-lg bg-inverse-raised px-4 py-3">
           <div className="flex justify-between text-[16px] font-medium">
             <span>{t("Due now")}</span>
-            <span className="tabular-nums">{formatINR(plan.payNow)}</span>
+            <span className="tabular-nums">{money(plan.payNow)}</span>
           </div>
           <div className="flex justify-between text-[14px] text-white/75">
             <span>{t("Due at property")}</span>
-            <span className="tabular-nums">{formatINR(plan.dueAtHotel)}</span>
+            <span className="tabular-nums">{money(plan.dueAtHotel)}</span>
           </div>
         </div>
       ) : null}

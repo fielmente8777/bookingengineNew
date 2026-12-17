@@ -16,7 +16,7 @@ import { apiErrorCode, apiErrorMessage } from "@/services/api/errors";
 import { useT } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { PricingCalculator } from "@/lib/pricing";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { addDays } from "@/lib/dates";
 import { fits, spreadGuests } from "@/lib/occupancy";
 import { cn } from "@/lib/cn";
@@ -291,6 +291,7 @@ function RoomCard({ item }: { item: RoomAvailability }) {
 }
 
 function RateRow({ item, rate }: { item: RoomAvailability; rate: RatePlan }) {
+  const { money } = useMoney();
   const t = useT();
   const dispatch = useAppDispatch();
   const stay = useStay();
@@ -348,10 +349,10 @@ function RateRow({ item, rate }: { item: RoomAvailability; rate: RatePlan }) {
       <div className="flex shrink-0 flex-col gap-3 sm:w-[224px] sm:items-end sm:justify-between">
         <div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-end sm:gap-0">
           <div className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0">
-            {strikePerNight ? <span className="text-[12px] text-hint line-through">{formatINR(strikePerNight)}</span> : null}
-            <span className="text-[22px] leading-tight font-medium text-title tabular-nums">{formatINR(perNight)}</span>
+            {strikePerNight ? <span className="text-[12px] text-hint line-through">{money(strikePerNight)}</span> : null}
+            <span className="text-[22px] leading-tight font-medium text-title tabular-nums">{money(perNight)}</span>
           </div>
-          <span className="text-[12px] whitespace-nowrap text-muted">{taxPerNight ? t("+{tax} taxes & fees / night", { tax: formatINR(taxPerNight) }) : t("per night")}</span>
+          <span className="text-[12px] whitespace-nowrap text-muted">{taxPerNight ? t("+{tax} taxes & fees / night", { tax: money(taxPerNight) }) : t("per night")}</span>
         </div>
         {qty > 0 ? (
           <div className="flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-card py-1.5 pr-1.5 pl-2.5">

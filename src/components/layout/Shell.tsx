@@ -2,7 +2,7 @@
 
 /**
  * Page frame from the booking engine design:
- *   EngineShell header="site"      logo, location switcher, language, INR, Login / Register
+ *   EngineShell header="site"      logo, location switcher, language, currency, Login / Register
  *   EngineShell header="checkout"  logo, the booking steps, and a right slot (secure / rate held)
  *   PlainShell                     before the hotel is known (loading, link problems)
  * and the navy footer. Every block shows only what the hotel has filled in.
@@ -18,6 +18,7 @@ import { cn } from "@/lib/cn";
 import type { Property, SocialKind } from "@/types/engine";
 import { Icon, type IconName } from "../ui/Icon";
 import { LanguageMenu } from "./LanguageMenu";
+import { CurrencyMenu } from "./CurrencyMenu";
 import { LocationOverlay } from "../engine/LocationOverlay";
 import { BookingAssistant } from "../chat/BookingAssistant";
 
@@ -163,9 +164,9 @@ export function EngineShell({
           {header === "site" ? <LocationPill /> : <div className="hidden flex-1 justify-center lg:flex">{steps}</div>}
           <div className="ml-auto flex items-center gap-2 sm:gap-4">
             <LanguageMenu />
+            <CurrencyMenu />
             {header === "site" ? (
               <>
-                <span className="hidden text-[13px] text-muted md:inline">INR ₹</span>
                 <AccountLinks />
               </>
             ) : (
@@ -198,7 +199,10 @@ export function PlainShell({ children }: { children: ReactNode }) {
       <header className="border-b border-line-soft">
         <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between px-5 py-4 sm:px-8">
           <EazotelLogo href="/" />
-          <LanguageMenu />
+          <div className="flex items-center gap-2">
+            <LanguageMenu />
+            <CurrencyMenu />
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-[800px] flex-1 px-5 pt-8 pb-16 sm:px-10 sm:pt-14">{children}</main>

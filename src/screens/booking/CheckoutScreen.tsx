@@ -22,7 +22,7 @@ import { paymentGateway } from "@/services/payments/gateway";
 import { useT } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { isValidEmail, isValidGstin, isValidPhone } from "@/lib/validation";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { formatDeadline, tzLabel } from "@/lib/dates";
 import { CheckoutFrame, useBookingFlow } from "@/components/booking/Flow";
 import { CheckoutSummary } from "@/components/booking/SummaryCards";
@@ -48,6 +48,7 @@ function newKey(): string {
 }
 
 function Checkout() {
+  const { charged, money } = useMoney();
   const t = useT();
   const f = useFmt();
   const { href, property, ids } = useEngine();
@@ -139,7 +140,7 @@ function Checkout() {
   }
 
   const busy = isLoading || opening;
-  const payLabel = !plan ? t("Pay securely") : plan.payNow > 0 ? t("Pay {amount} securely", { amount: formatINR(plan.payNow) }) : t("Confirm booking · pay at the property");
+  const payLabel = !plan ? t("Pay securely") : plan.payNow > 0 ? t("Pay {amount} securely", { amount: charged(plan.payNow) }) : t("Confirm booking · pay at the property");
   const c = quote?.cancellation;
   const online = property.payment.options.some((o) => o !== "hotel");
 
@@ -147,8 +148,8 @@ function Checkout() {
     o === "full"
       ? { title: t("Pay in full now"), detail: t("Nothing to pay at check-in") }
       : o === "part"
-        ? { title: t("Pay {p}% now, rest at check-in", { p: property.payment.partPercent ?? 25 }), detail: t("Lock the room for {now} · {due} at the property", { now: formatINR(payNow), due: formatINR(due) }) }
-        : { title: t("Pay at property"), detail: t("Nothing to pay now · {due} at check-in", { due: formatINR(due) }) };
+        ? { title: t("Pay {p}% now, rest at check-in", { p: property.payment.partPercent ?? 25 }), detail: t("Lock the room for {now} · {due} at the property", { now: money(payNow), due: money(due) }) }
+        : { title: t("Pay at property"), detail: t("Nothing to pay now · {due} at check-in", { due: money(due) }) };
 
   return (
     <div className="flex flex-col items-start gap-8 lg:flex-row">
@@ -162,7 +163,7 @@ function Checkout() {
             <span className="truncate">
               {property.name} · {f.day(stay.checkIn)}–{f.day(stay.checkOut)}
             </span>
-            <span className="font-medium tabular-nums">{formatINR(quote.total)}</span>
+            <span className="font-medium tabular-nums">{money(quote.total)}</span>
           </div>
         ) : null}
 
@@ -266,7 +267,7 @@ function Checkout() {
                     onSelect={(v) => dispatch(paymentChosen(v as PaymentOption))}
                     title={text.title}
                     detail={text.detail}
-                    aside={formatINR(p.option === "hotel" ? p.dueAtHotel : p.payNow)}
+                    aside={money(p.option === "hotel" ? p.dueAtHotel : p.payNow)}
                   />
                 );
               })}
@@ -298,7 +299,7 @@ function Checkout() {
                 </div>
                 <div className="rounded-lg bg-overview p-3 text-[13px] text-title">
                   <p className="font-medium">{t("After that")}</p>
-                  <p className="text-body">{c.chargeAfterDeadline ? t("One night is charged ({amount})", { amount: formatINR(c.chargeAfterDeadline) }) : c.text}</p>
+                  <p className="text-body">{c.chargeAfterDeadline ? t("One night is charged ({amount})", { amount: money(c.chargeAfterDeadline) }) : c.text}</p>
                 </div>
               </>
             ) : (

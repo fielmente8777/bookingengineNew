@@ -9,7 +9,7 @@ import { useExtras } from "@/hooks/useStay";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { extraDetailSet, extraToggled } from "@/store/slices/cart";
 import { useT } from "@/i18n/I18nProvider";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { isValidFlight } from "@/lib/validation";
 import { CheckoutFrame } from "@/components/booking/Flow";
 import { CheckoutSummary } from "@/components/booking/SummaryCards";
@@ -29,6 +29,7 @@ export function AddonsScreen() {
 const UNIT: Record<Extra["pricing"], string> = { per_stay: "per stay", per_night: "per night", per_adult_per_night: "per guest / night" };
 
 function Addons() {
+  const { money } = useMoney();
   const t = useT();
   const { href } = useEngine();
   const router = useRouter();
@@ -76,7 +77,7 @@ function Addons() {
                       <p className="text-[13px] text-muted">{e.description}</p>
                     </div>
                     <div className="hidden text-right sm:block">
-                      <p className="font-medium text-title tabular-nums">{e.price === 0 ? t("Free") : formatINR(e.price)}</p>
+                      <p className="font-medium text-title tabular-nums">{e.price === 0 ? t("Free") : money(e.price)}</p>
                       <p className="text-[12px] text-muted">{t(UNIT[e.pricing])}</p>
                     </div>
                     <Button variant={on ? "primary" : "outline"} icon={on ? "check" : undefined} onClick={() => dispatch(extraToggled(e.id))} aria-label={on ? t("{name} added. Remove", { name: e.name }) : t("Add {name}", { name: e.name })}>

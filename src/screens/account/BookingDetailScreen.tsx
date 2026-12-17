@@ -9,7 +9,7 @@ import { useEngine } from "@/hooks/useEngine";
 import { useGetMyBookingQuery } from "@/services/api/engineApi";
 import { apiErrorCode, apiErrorMessage } from "@/services/api/errors";
 import { compareISO, formatDate, formatDeadline, formatTime, todayIn, tzLabel } from "@/lib/dates";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import type { BookingSummary } from "@/types/engine";
 import { BackLink, EngineShell, PageTitle } from "@/components/layout/Shell";
 import { RequireGuest, useSignOutOn } from "@/components/account/RequireGuest";
@@ -33,6 +33,7 @@ export function canCancel(b: BookingSummary, today: string): boolean {
 }
 
 function BookingDetail() {
+  const { charged } = useMoney();
   const t = useT();
   const { href, property } = useEngine();
   const ref = useSearchParams().get("ref") ?? "";
@@ -120,14 +121,14 @@ function BookingDetail() {
           </div>
           <div className="flex flex-col gap-3 border-t border-line pt-5">
             {b.lines.map((l, i) => (
-              <PriceRow key={i} label={l.label} value={formatINR(l.amount)} />
+              <PriceRow key={i} label={l.label} value={charged(l.amount)} />
             ))}
-            <PriceRow label={`Taxes · ${b.taxLabel}`} value={formatINR(b.tax)} />
-            <PriceRow label={t("Total")} value={formatINR(b.total)} strong />
+            <PriceRow label={`Taxes · ${b.taxLabel}`} value={charged(b.tax)} />
+            <PriceRow label={t("Total")} value={charged(b.total)} strong />
             {live ? (
               <>
-                <PriceRow label={t("Paid")} value={formatINR(b.paid)} />
-                <PriceRow label={t("Due at hotel")} value={formatINR(b.due)} />
+                <PriceRow label={t("Paid")} value={charged(b.paid)} />
+                <PriceRow label={t("Due at hotel")} value={charged(b.due)} />
               </>
             ) : null}
           </div>
@@ -153,7 +154,7 @@ function BookingDetail() {
             <p className="text-sm text-body">
               {freeUntil && b.cancellation.refundable
                 ? `Before ${formatDeadline(freeUntil, property.timezone)}${tzLabel(property.timezone)}: full refund of the amount paid.${
-                    b.cancellation.chargeAfterDeadline ? ` Afterwards: one-night charge of ${formatINR(b.cancellation.chargeAfterDeadline)} including tax.` : ""
+                    b.cancellation.chargeAfterDeadline ? ` Afterwards: one-night charge of ${charged(b.cancellation.chargeAfterDeadline)} including tax.` : ""
                   }`
                 : b.cancellation.text}
             </p>
