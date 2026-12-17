@@ -135,3 +135,36 @@ test("countries: the visitor's country from the time zone, then the browser lang
   assert.equal(splitPhone("+971 50 123 4567", ca).country.iso, "ae");
   assert.deepEqual(splitPhone("98765 43210", ca), { country: ca, number: "98765 43210" });
 });
+
+// ---- currency: shown in the guest's currency, charged in INR ----
+import { currencyFor, formatCharged, formatMoney, formatRupees } from "../../src/i18n/currency.ts";
+
+test("currency follows the language", async (t) => {
+  await t.test("picks the language currency, English by where the guest is", () => {
+    assert.equal(currencyFor("hi", "America/New_York"), "INR");
+    assert.equal(currencyFor("en", "Asia/Kolkata"), "INR");
+    assert.equal(currencyFor("en", "Europe/London"), "GBP");
+    assert.equal(currencyFor("en", "America/New_York"), "USD");
+    assert.equal(currencyFor("en", "Asia/Dubai"), "AED");
+    assert.equal(currencyFor("en", undefined), "INR");
+    assert.equal(currencyFor("es", "Europe/Madrid"), "EUR");
+    assert.equal(currencyFor("es", "America/Mexico_City"), "USD");
+    assert.equal(currencyFor("fr", "Europe/Paris"), "EUR");
+    assert.equal(currencyFor("fr", "America/Toronto"), "CAD");
+    assert.equal(currencyFor("de", "Europe/Zurich"), "CHF");
+    assert.equal(currencyFor("de", "Asia/Kolkata"), "EUR");
+  });
+
+  await t.test("shows converted prices, and keeps rupees for what is charged", () => {
+    const rates = { USD: 0.012, EUR: 0.011 };
+    assert.equal(formatRupees(1417500), "₹14,175");
+    assert.equal(formatMoney(1417500, "INR", rates), "₹14,175");
+    assert.equal(formatMoney(1417500, "USD", rates), "$170");
+    assert.match(formatMoney(1417500, "EUR", rates), /^156\s?€$/);
+    // no rate for a currency: rupees, never a wrong number
+    assert.equal(formatMoney(1417500, "GBP", rates), "₹14,175");
+    assert.equal(formatCharged(1417500, "USD", rates), "₹14,175 (≈ $170)");
+    assert.equal(formatCharged(1417500, "INR", rates), "₹14,175");
+    assert.equal(formatMoney(-50000, "USD", rates), "−$6");
+  });
+});

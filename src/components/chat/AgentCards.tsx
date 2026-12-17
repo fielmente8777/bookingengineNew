@@ -10,7 +10,7 @@ import { WHATSAPP_URL } from "@/config";
 import { useT, type Translate } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { cn } from "@/lib/cn";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import type { AgentAction, AgentCard } from "@/types/agent";
 import type { PaymentOption } from "@/types/engine";
 import { Icon } from "../ui/Icon";
@@ -103,6 +103,7 @@ function Line({ label, value, strong }: { label: ReactNode; value: ReactNode; st
 }
 
 function RoomsCard({ card, h }: { card: Extract<AgentCard, { type: "rooms" }>; h: CardHandlers }) {
+  const { money } = useMoney();
   const t = useT();
   const fmt = useFmt();
   const off = !h.live || h.busy;
@@ -142,7 +143,7 @@ function RoomsCard({ card, h }: { card: Extract<AgentCard, { type: "rooms" }>; h
                     {plan.mealLabel}
                     {plan.refundable ? ` · ${t("Free cancellation")}` : ` · ${t("Non-refundable")}`}
                   </p>
-                  <p className="font-semibold text-gray-900 tabular-nums">{formatINR(plan.stayPrice)}</p>
+                  <p className="font-semibold text-gray-900 tabular-nums">{money(plan.stayPrice)}</p>
                 </div>
                 <ThemedButton
                   disabled={off || !room.fits}
@@ -162,6 +163,7 @@ function RoomsCard({ card, h }: { card: Extract<AgentCard, { type: "rooms" }>; h
 }
 
 function SummaryCard({ card, h }: { card: Extract<AgentCard, { type: "summary" }>; h: CardHandlers }) {
+  const { money } = useMoney();
   const t = useT();
   const fmt = useFmt();
   const off = !h.live || h.busy;
@@ -177,13 +179,13 @@ function SummaryCard({ card, h }: { card: Extract<AgentCard, { type: "summary" }
       </p>
       <div className="flex flex-col gap-1 border-t border-gray-100 pt-2">
         {card.lines.map((l, i) => (
-          <Line key={i} label={l.quantity && l.quantity > 1 ? `${l.label} × ${l.quantity}` : l.label} value={formatINR(l.amount)} />
+          <Line key={i} label={l.quantity && l.quantity > 1 ? `${l.label} × ${l.quantity}` : l.label} value={money(l.amount)} />
         ))}
-        {card.discount > 0 ? <Line label={t("Discount")} value={`− ${formatINR(card.discount)}`} /> : null}
-        <Line label={card.taxLabel || t("Taxes")} value={formatINR(card.tax)} />
-        <Line label={t("Total")} value={formatINR(card.total)} strong />
-        {card.payNow > 0 && card.payNow !== card.total ? <Line label={t("Pay now")} value={formatINR(card.payNow)} /> : null}
-        {card.dueAtHotel > 0 ? <Line label={t("Due at the hotel")} value={formatINR(card.dueAtHotel)} /> : null}
+        {card.discount > 0 ? <Line label={t("Discount")} value={`− ${money(card.discount)}`} /> : null}
+        <Line label={card.taxLabel || t("Taxes")} value={money(card.tax)} />
+        <Line label={t("Total")} value={money(card.total)} strong />
+        {card.payNow > 0 && card.payNow !== card.total ? <Line label={t("Pay now")} value={money(card.payNow)} /> : null}
+        {card.dueAtHotel > 0 ? <Line label={t("Due at the hotel")} value={money(card.dueAtHotel)} /> : null}
       </div>
       <div className="flex flex-col gap-0.5 border-t border-gray-100 pt-2 text-xs text-gray-500">
         <span>{card.guest.fullName}</span>
@@ -212,13 +214,14 @@ function SummaryCard({ card, h }: { card: Extract<AgentCard, { type: "summary" }
 }
 
 function PaymentCard({ card, h }: { card: Extract<AgentCard, { type: "payment" }>; h: CardHandlers }) {
+  const { charged } = useMoney();
   const t = useT();
   return (
     <Box className="flex flex-col gap-2">
       <p className="text-xs text-gray-500">
         {t("Booking")} <b className="font-semibold text-gray-900">{card.bookingRef}</b>
       </p>
-      <Line label={t("To pay now")} value={formatINR(card.order.amount)} strong />
+      <Line label={t("To pay now")} value={charged(card.order.amount)} strong />
       {h.live ? (
         <ThemedButton icon={<Icon name="lock" size={15} />} loading={h.paying} disabled={h.busy || h.paying} onClick={() => h.pay(card)}>
           {t("Pay securely")}
@@ -229,6 +232,7 @@ function PaymentCard({ card, h }: { card: Extract<AgentCard, { type: "payment" }
 }
 
 function BookingCard({ card, h }: { card: Extract<AgentCard, { type: "booking" }>; h: CardHandlers }) {
+  const { charged } = useMoney();
   const t = useT();
   const fmt = useFmt();
   const [loading, setLoading] = useState(false);
@@ -249,9 +253,9 @@ function BookingCard({ card, h }: { card: Extract<AgentCard, { type: "booking" }
         </span>
       </div>
       <p className="text-xs text-gray-500">{fmt.range(card.checkIn, card.checkOut)}</p>
-      <Line label={t("Total")} value={formatINR(card.total)} />
-      <Line label={t("Paid")} value={formatINR(card.paid)} />
-      {card.due > 0 ? <Line label={t("Due")} value={formatINR(card.due)} strong /> : null}
+      <Line label={t("Total")} value={charged(card.total)} />
+      <Line label={t("Paid")} value={charged(card.paid)} />
+      {card.due > 0 ? <Line label={t("Due")} value={charged(card.due)} strong /> : null}
       {card.invoice ? (
         <div className="mt-1.5 flex flex-col gap-1">
           <ThemedButton outline loading={loading} disabled={loading} icon={<Icon name="download" size={15} />} onClick={() => void download()}>
@@ -295,6 +299,7 @@ function HandoverCard({ card }: { card: Extract<AgentCard, { type: "handover" }>
 }
 
 export function AgentCardView({ card, h }: { card: AgentCard; h: CardHandlers }) {
+  const { money } = useMoney();
   const t = useT();
   const fmt = useFmt();
   const off = !h.live || h.busy;
@@ -338,8 +343,8 @@ export function AgentCardView({ card, h }: { card: AgentCard; h: CardHandlers })
                 {paymentLabel(t, o.option)}
               </span>
               <span className="text-right text-xs text-gray-500 tabular-nums">
-                {o.payNow > 0 ? formatINR(o.payNow) : ""}
-                {o.dueAtHotel > 0 ? <span className="block">{t("{amount} at the hotel", { amount: formatINR(o.dueAtHotel) })}</span> : null}
+                {o.payNow > 0 ? money(o.payNow) : ""}
+                {o.dueAtHotel > 0 ? <span className="block">{t("{amount} at the hotel", { amount: money(o.dueAtHotel) })}</span> : null}
               </span>
             </button>
           ))}

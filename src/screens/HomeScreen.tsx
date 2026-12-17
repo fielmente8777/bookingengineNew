@@ -14,7 +14,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { engineHref } from "@/lib/engine-link";
 import { isValidEmail, isValidPhone } from "@/lib/validation";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { ONBOARDING_URL } from "@/config";
 import type { BookingSummary, HotelHit } from "@/types/engine";
 import { EazotelLogo, SiteFooter } from "@/components/layout/Shell";
@@ -217,6 +217,7 @@ function GlobalBookings() {
 }
 
 function BookingsEverywhere() {
+  const { charged } = useMoney();
   const t = useT();
   const f = useFmt();
   const { data, isLoading, error, refetch } = useMyBookingsQuery();
@@ -248,7 +249,7 @@ function BookingsEverywhere() {
                   {f.range(b.checkIn, b.checkOut)} · {b.guestsLabel}
                 </p>
                 <p className="text-[13px] text-muted">
-                  <span className="font-mono">{b.bookingRef}</span> · {formatINR(b.total)}
+                  <span className="font-mono">{b.bookingRef}</span> · {charged(b.total)}
                 </p>
               </div>
               <Chip tone={chip.tone}>{t(chip.label)}</Chip>

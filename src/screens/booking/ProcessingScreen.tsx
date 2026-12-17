@@ -14,7 +14,7 @@ import { bookingConfirmed } from "@/store/slices/cart";
 import { useGetBookingByTokenQuery, useRetryPaymentMutation } from "@/services/api/engineApi";
 import { apiErrorMessage } from "@/services/api/errors";
 import { paymentGateway } from "@/services/payments/gateway";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { EngineShell } from "@/components/layout/Shell";
 import { Steps } from "@/components/booking/Flow";
 import { useT } from "@/i18n/I18nProvider";
@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/Button";
 const GIVE_UP_MS = 3 * 60_000;
 
 export function ProcessingScreen() {
+  const { charged } = useMoney();
   const t = useT();
   const { href, property } = useEngine();
   const router = useRouter();
@@ -99,7 +100,7 @@ export function ProcessingScreen() {
         icon="x-circle"
         chip={t("Payment failed")}
         chipTone="danger"
-        title={attempted ? t("{amount} didn't go through", { amount: formatINR(attempted) }) : t("Your payment didn't go through.")}
+        title={attempted ? t("{amount} didn't go through", { amount: charged(attempted) }) : t("Your payment didn't go through.")}
         body={t("Your booking is not confirmed yet. If money left your account, it is refunded automatically by your bank.")}
         footnote={t("Your details are saved. Retry, or go back and choose another way to pay.")}
         actions={[
@@ -145,7 +146,7 @@ export function ProcessingScreen() {
           </>
         }
       >
-        {attempted ? <PriceRow label={t("Amount")} value={formatINR(attempted)} strong /> : null}
+        {attempted ? <PriceRow label={t("Amount")} value={charged(attempted)} strong /> : null}
         {tooLong ? (
           <Notice tone="warning" title={t("This is taking longer than usual")}>
             <p>{t("Please don't pay again. We'll email you as soon as the payment is confirmed.")}</p>

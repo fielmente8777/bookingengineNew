@@ -15,7 +15,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { HOLD_MINUTES, holdStarted, isHoldExpired, roomsSelected } from "@/store/slices/cart";
 import { apiErrorCode } from "@/services/api/errors";
 import { useT } from "@/i18n/I18nProvider";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { cn } from "@/lib/cn";
 import { Icon } from "../ui/Icon";
 import { Button, ButtonLink } from "../ui/Button";
@@ -124,6 +124,7 @@ export function HoldClock() {
  * ("it's still yours" or the new price) and the guest continues without starting over.
  */
 export function CheckoutFrame({ step, children }: { step: FlowStep; children: ReactNode }) {
+  const { money } = useMoney();
   const t = useT();
   const { href } = useEngine();
   const dispatch = useAppDispatch();
@@ -156,7 +157,7 @@ export function CheckoutFrame({ step, children }: { step: FlowStep; children: Re
         {quote && !error ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-success-soft px-4 py-3">
             <span className="text-title">{roomLine?.label}</span>
-            <span className="font-medium text-title tabular-nums">{formatINR(quote.total)}</span>
+            <span className="font-medium text-title tabular-nums">{money(quote.total)}</span>
           </div>
         ) : (
           <Skeleton className="h-12 rounded-lg" />

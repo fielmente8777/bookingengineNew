@@ -17,7 +17,7 @@ import {
 } from "@/services/api/engineApi";
 import { apiErrorCode, apiErrorMessage } from "@/services/api/errors";
 import { formatDeadline, formatRange, todayIn, tzLabel } from "@/lib/dates";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import type { BookingSummary, CancellationPreview } from "@/types/engine";
 import { BackLink, EngineShell, PageTitle } from "@/components/layout/Shell";
 import { RequireGuest, useSignOutOn } from "@/components/account/RequireGuest";
@@ -140,6 +140,7 @@ function CancelSteps({
   back: string;
   onCancelled: (r: CancellationPreview) => void;
 }) {
+  const { charged } = useMoney();
   const t = useT();
   const { property } = useEngine();
   const [reason, setReason] = useState("");
@@ -197,9 +198,9 @@ function CancelSteps({
             submitLabel="Confirm cancellation"
           >
             <Card className="flex flex-col gap-1">
-              <p className="text-2xl font-semibold text-title tabular-nums">{formatINR(p.refund)} refund</p>
+              <p className="text-2xl font-semibold text-title tabular-nums">{charged(p.refund)} refund</p>
               <p className="text-sm text-body">
-                Cancellation fee {formatINR(p.fee)} · No balance due
+                Cancellation fee {charged(p.fee)} · No balance due
               </p>
             </Card>
             <p className="text-sm text-body">This cancels your stay{extras} and cannot be undone.</p>
@@ -228,13 +229,13 @@ function CancelSteps({
             {p.withinFreeWindow ? terms : null}
           </Notice>
           <div className="flex flex-col gap-3 border-t border-line pt-5">
-            <PriceRow label={t("Amount paid")} value={formatINR(p.amountPaid)} />
-            <PriceRow label={t("Cancellation fee")} value={formatINR(p.fee)} />
-            <PriceRow label={t("Refund to original payment method")} value={formatINR(p.refund)} strong />
+            <PriceRow label={t("Amount paid")} value={charged(p.amountPaid)} />
+            <PriceRow label={t("Cancellation fee")} value={charged(p.fee)} />
+            <PriceRow label={t("Refund to original payment method")} value={charged(p.refund)} strong />
           </div>
           {p.balanceWaived > 0 ? (
             <p className="text-sm text-body">
-              The remaining {formatINR(p.balanceWaived)} will no longer be due. The booking{extras} will {extras ? "both " : ""}be cancelled.
+              The remaining {charged(p.balanceWaived)} will no longer be due. The booking{extras} will {extras ? "both " : ""}be cancelled.
             </p>
           ) : null}
           <form
@@ -270,6 +271,7 @@ function CancelSteps({
 }
 
 function Cancelled({ booking: b, result: r }: { booking: BookingSummary; result: CancellationPreview }) {
+  const { charged } = useMoney();
   const t = useT();
   const { href } = useEngine();
   const extras = b.extrasLabel.length ? ` and ${b.extrasLabel.map((e) => e.split(" · ")[0].toLowerCase()).join(", ")}` : "";
@@ -293,14 +295,14 @@ function Cancelled({ booking: b, result: r }: { booking: BookingSummary; result:
           </p>
           {r.refund > 0 ? (
             <Card tone="soft" className="flex flex-col gap-1">
-              <p className="text-xl font-semibold text-title tabular-nums">{formatINR(r.refund)} refund initiated</p>
+              <p className="text-xl font-semibold text-title tabular-nums">{charged(r.refund)} refund initiated</p>
               <p className="text-sm text-body">{t("To your original payment method. Refunds usually take 5–7 working days. Your bank may take longer.")}</p>
             </Card>
           ) : null}
           <p className="text-sm text-body">
-            Cancellation fee: {formatINR(r.fee)}
+            Cancellation fee: {charged(r.fee)}
             <br />
-            Balance due: {formatINR(0)}
+            Balance due: {charged(0)}
           </p>
           <p className="text-sm text-body">A cancellation confirmation has been sent to {b.guestEmail}.</p>
         </Card>

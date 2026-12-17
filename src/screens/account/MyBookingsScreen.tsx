@@ -13,7 +13,7 @@ import { apiErrorMessage } from "@/services/api/errors";
 import { useT } from "@/i18n/I18nProvider";
 import { useFmt } from "@/i18n/format";
 import { compareISO, todayIn } from "@/lib/dates";
-import { formatINR } from "@/lib/money";
+import { useMoney } from "@/i18n/useMoney";
 import { cn } from "@/lib/cn";
 import type { BookingStatus, BookingSummary } from "@/types/engine";
 import { EngineShell } from "@/components/layout/Shell";
@@ -134,6 +134,7 @@ function MyBookings() {
 }
 
 function BookingCard({ booking: b, today, onCancel }: { booking: BookingSummary; today: string; onCancel: () => void }) {
+  const { charged } = useMoney();
   const t = useT();
   const f = useFmt();
   const { href } = useEngine();
@@ -158,7 +159,7 @@ function BookingCard({ booking: b, today, onCancel }: { booking: BookingSummary;
             {t("Booking ID")} <span className="font-mono">{b.bookingRef}</span>
           </p>
           <p className="text-[14px] text-title">
-            {live ? t("Paid {paid} · {due} due at check-in", { paid: formatINR(b.paid), due: formatINR(b.due) }) : t("Total {total}", { total: formatINR(b.total) })}
+            {live ? t("Paid {paid} · {due} due at check-in", { paid: charged(b.paid), due: charged(b.due) }) : t("Total {total}", { total: charged(b.total) })}
           </p>
         </div>
       </div>
@@ -179,6 +180,7 @@ function BookingCard({ booking: b, today, onCancel }: { booking: BookingSummary;
 const REASONS = ["Change of plans", "Found another stay", "Booked by mistake", "Travel restrictions", "Other"];
 
 function CancelPanel({ booking, onClose }: { booking: BookingSummary; onClose: () => void }) {
+  const { charged } = useMoney();
   const t = useT();
   const { data: p, error, isLoading } = useGetCancellationQuery(booking.bookingRef);
   const [requestOtp, requesting] = useRequestCancelOtpMutation();
@@ -235,15 +237,15 @@ function CancelPanel({ booking, onClose }: { booking: BookingSummary; onClose: (
           <div className="flex flex-col gap-2 text-[15px]">
             <div className="flex justify-between">
               <span className="text-body">{t("Amount paid")}</span>
-              <span className="tabular-nums">{formatINR(p.amountPaid)}</span>
+              <span className="tabular-nums">{charged(p.amountPaid)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-body">{t("Cancellation fee")}</span>
-              <span className="tabular-nums">{formatINR(p.fee)}</span>
+              <span className="tabular-nums">{charged(p.fee)}</span>
             </div>
             <div className="flex justify-between border-t border-line-soft pt-2 text-[17px] font-medium text-title">
               <span>{t("Refund")}</span>
-              <span className="tabular-nums">{formatINR(p.refund)}</span>
+              <span className="tabular-nums">{charged(p.refund)}</span>
             </div>
           </div>
           {sent ? (
